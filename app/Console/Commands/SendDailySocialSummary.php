@@ -291,7 +291,7 @@ class SendDailySocialSummary extends Command
                 ])->all(),
             'comment_detail_rows' => CommentReport::query()
                 ->with('posts')
-                ->whereBetween('report_date', [$postsSince, $postsUntil])
+                ->whereDate('report_date', $dayDate)
                 ->orderBy('report_date')
                 ->orderBy('project_name')
                 ->orderBy('account_type')
