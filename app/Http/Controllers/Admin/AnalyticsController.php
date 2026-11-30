@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SocialPage;
+use App\Models\GoogleAnalyticsProperty;
+use App\Services\GoogleAnalyticsService;
 use App\Services\Social\MetaAnalyticsService;
 use App\Services\Social\InstagramLoginService;
 use Illuminate\Http\Request;
@@ -69,7 +71,7 @@ class AnalyticsController extends Controller
         }
     }
 
-    public function index(Request $request, MetaAnalyticsService $analytics, InstagramLoginService $instagram , TikTokService $tiktok): View
+    public function index(Request $request, MetaAnalyticsService $analytics, InstagramLoginService $instagram , TikTokService $tiktok, GoogleAnalyticsService $googleAnalytics): View
     {
         $request->validate(['range' => ['nullable', 'in:today,yesterday,last_7_days,last_30_days,this_month,last_month'], 'platform' => ['nullable', 'in:all,facebook,instagram,tiktok']]);
         $timezone = $request->user()->timezone ?: config('app.timezone');
@@ -111,7 +113,53 @@ class AnalyticsController extends Controller
                 }
             }
         }
-        return view('analytics.index', compact('reports', 'range', 'since', 'until', 'platform'));
+        $businesses = [
+            'Belize On Top' => 'belizeontop',
+            'Wheels Belize' => 'wheelsbelize',
+            'Tourist Point Belize' => 'touristpoint',
+        ];
+        $trafficAsOf = $now->copy()->subDay();
+        $trafficRanges = [
+            'yesterday' => [$trafficAsOf->toDateString(), $trafficAsOf->toDateString()],
+            'last_7_days' => [$trafficAsOf->copy()->subDays(6)->toDateString(), $trafficAsOf->toDateString()],
+            'month' => [$trafficAsOf->copy()->startOfMonth()->toDateString(), $trafficAsOf->toDateString()],
+        ];
+        $gaProperties = GoogleAnalyticsProperty::with(['account', 'project'])
+            ->whereHas('account', fn ($query) => $query->where('user_id', $request->user()->id))
+            ->where('status', '!=', 'unavailable')->get();
+        $trafficBusinesses = [];
+        foreach ($businesses as $business => $needle) {
+            $property = $gaProperties->filter(function (GoogleAnalyticsProperty $candidate) use ($needle): bool {
+                $projectName = strtolower(preg_replace('/[^a-z0-9]/i', '', $candidate->project?->name ?? ''));
+                return str_contains($projectName, $needle);
+            })->first();
+            $property ??= $gaProperties->filter(function (GoogleAnalyticsProperty $candidate) use ($needle): bool {
+                $propertyName = strtolower(preg_replace('/[^a-z0-9]/i', '', $candidate->name));
+                return str_contains($propertyName, $needle);
+            })->first();
+            $metrics = [];
+            $error = null;
+            if ($property) foreach ($trafficRanges as $key => [$start, $end]) {
+                try {
+                    $metrics[$key] = $googleAnalytics->sessionsByChannel($property, $start, $end);
+                } catch (Throwable $e) {
+                    $error = 'GA4 traffic is temporarily unavailable.';
+                    Log::warning('GA4 dashboard traffic lookup failed.', ['business' => $business, 'property_id' => $property->property_id, 'message' => $e->getMessage()]);
+                    break;
+                }
+            }
+            $trafficBusinesses[$business] = ['property' => $property, 'metrics' => $metrics, 'error' => $error];
+        }
+        $trafficTotals = [];
+        foreach (array_keys($trafficRanges) as $key) {
+            $trafficTotals[$key] = collect($trafficBusinesses)->sum(fn ($business) => data_get($business, "metrics.{$key}.total", 0));
+        }
+        $trafficLabels = [
+            'yesterday' => 'Yesterday Traffic ('.$trafficAsOf->format('M j').')',
+            'last_7_days' => 'Last 7 Days Traffic',
+            'month' => 'This Month Traffic ('.$trafficAsOf->format('M').')',
+        ];
+        return view('analytics.index', compact('reports', 'range', 'since', 'until', 'platform', 'trafficBusinesses', 'trafficTotals', 'trafficLabels'));
     }
     //comment this code on 09/11/2026 //
     // public function show(Request $request, SocialPage $page, string $platform, MetaAnalyticsService $analytics, InstagramLoginService $instagram): View|RedirectResponse|StreamedResponse

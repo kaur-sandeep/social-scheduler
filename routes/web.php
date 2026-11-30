@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\ProjectSettingsController;
 use App\Http\Controllers\Admin\PostImportController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\CommentReportController;
+use App\Http\Controllers\Admin\GoogleAnalyticsController;
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'create'])->name('login');
@@ -94,6 +95,16 @@ Route::middleware('auth')->group(function () {
     Route::view('/media-library', 'media.index')->name('media.index');
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::get('/project-settings', [ProjectSettingsController::class, 'index'])->name('project-settings.index');
+    Route::prefix('/admin/integrations/google-analytics')->name('google-analytics.')->group(function (): void {
+        Route::get('/', [GoogleAnalyticsController::class, 'index'])->name('index');
+        Route::get('/connect', [GoogleAnalyticsController::class, 'connect'])->name('connect');
+        Route::get('/callback', [GoogleAnalyticsController::class, 'callback'])->name('callback');
+        Route::get('/accounts/{account}/reconnect', [GoogleAnalyticsController::class, 'reconnect'])->name('reconnect');
+        Route::post('/accounts/{account}/refresh', [GoogleAnalyticsController::class, 'refresh'])->name('refresh');
+        Route::delete('/accounts/{account}', [GoogleAnalyticsController::class, 'disconnect'])->name('disconnect');
+        Route::put('/properties/{property}/assignment', [GoogleAnalyticsController::class, 'assign'])->name('assign');
+        Route::post('/properties/{property}/test', [GoogleAnalyticsController::class, 'test'])->name('test');
+    });
     Route::post('/project-settings/projects', [ProjectSettingsController::class, 'store'])->name('project-settings.store');
     Route::put('/project-settings/{project}', [ProjectSettingsController::class, 'update'])->name('project-settings.update');
     Route::delete('/project-settings/{project}', [ProjectSettingsController::class, 'destroy'])->name('project-settings.destroy');

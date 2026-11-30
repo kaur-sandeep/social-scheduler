@@ -30,6 +30,12 @@
             <a class="nav-link {{ request()->routeIs('analytics.*', 'accounts.analytics') ? 'active' : '' }}" href="{{ route('analytics.index') }}"><i class="bi bi-bar-chart"></i> Analytics</a>
             <a class="nav-link {{ request()->routeIs('comment-reports.*') ? 'active' : '' }}" href="{{ route('comment-reports.index') }}"><i class="bi bi-chat-square-text"></i> Comment Report</a>
         </nav>
+        @if(auth()->user()->is_admin)
+        <div class="sidebar-section">Integrations</div>
+        <nav class="nav flex-column gap-1">
+            <a class="nav-link {{ request()->routeIs('google-analytics.*') ? 'active' : '' }}" href="{{ route('google-analytics.index') }}"><i class="bi bi-google"></i> Google Analytics</a>
+        </nav>
+        @endif
         <div class="sidebar-section">Administration</div>
         <nav class="nav flex-column gap-1">
             <a class="nav-link {{ request()->routeIs('accounts.*') ? 'active' : '' }}" href="{{ route('accounts.index') }}"><i class="bi bi-person-badge"></i> Accounts</a>

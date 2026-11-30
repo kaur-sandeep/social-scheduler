@@ -5,8 +5,10 @@ namespace App\Console\Commands;
 use App\Mail\DailySocialPerformanceReport;
 use App\Models\CommentReport;
 use App\Models\DailySocialReport;
+use App\Models\GoogleAnalyticsProperty;
 use App\Models\SocialPage;
 use App\Services\AnalyticsReportSummaryService;
+use App\Services\GoogleAnalyticsService;
 use App\Services\Social\MetaAnalyticsService;
 use App\Services\Social\InstagramLoginService;
 use App\Services\Social\TikTokService;
@@ -44,7 +46,7 @@ class SendDailySocialSummary extends Command
         'yesterday_shares', 'seven_day_shares', 'yesterday_saves', 'seven_day_saves',
     ];
 
-    public function handle(MetaAnalyticsService $analytics, AnalyticsReportSummaryService $summaryService, InstagramLoginService $instagram, TikTokService $tiktok): int
+    public function handle(MetaAnalyticsService $analytics, AnalyticsReportSummaryService $summaryService, InstagramLoginService $instagram, TikTokService $tiktok, GoogleAnalyticsService $googleAnalytics): int
     {
         $timezone = config('social_reports.timezone', 'Asia/Kolkata');
         try {
@@ -92,6 +94,7 @@ class SendDailySocialSummary extends Command
 
         try {
             $report = $this->buildReport($analytics, $summaryService, $instagram, $tiktok, $reportDate, $timezone, $manual);
+            $report['ga4_traffic'] = $this->buildGa4Traffic($googleAnalytics, $reportDate, $timezone);
             Log::info('Daily social performance report data generated.', [
                 'report_date' => $reportDate,
                 'period' => $report['period_label'],
@@ -136,6 +139,67 @@ class SendDailySocialSummary extends Command
             $report->update(['status' => 'generating', 'failure_message' => null]);
             return 'claimed';
         });
+    }
+
+    /** Add GA4 sessions to the mail payload without changing existing social report metrics. */
+    private function buildGa4Traffic(GoogleAnalyticsService $googleAnalytics, string $reportDate, string $timezone): array
+    {
+        $previousDay = Carbon::parse($reportDate, $timezone)->subDay();
+        $ranges = [
+            'yesterday' => [$previousDay->copy()->toDateString(), $previousDay->copy()->toDateString()],
+            'last_7_days' => [$previousDay->copy()->subDays(6)->toDateString(), $previousDay->copy()->toDateString()],
+            'month' => [$previousDay->copy()->startOfMonth()->toDateString(), $previousDay->copy()->toDateString()],
+        ];
+        $businesses = ['Belize On Top' => 'belizeontop', 'Wheels Belize' => 'wheelsbelize', 'Tourist Point' => 'touristpoint'];
+        $propertyLookupError = null;
+        try {
+            $properties = GoogleAnalyticsProperty::with(['account', 'project'])
+                ->whereHas('account')
+                ->where('status', '!=', 'unavailable')->get();
+        } catch (Throwable $exception) {
+            $properties = collect();
+            $propertyLookupError = 'GA4 properties are not available.';
+            Log::warning('GA4 properties could not be loaded for the daily email report.', ['message' => $exception->getMessage()]);
+        }
+        $result = ['periods' => [
+            'yesterday' => ['label' => 'Yesterday Traffic ('.$previousDay->format('M j').')'],
+            'last_7_days' => ['label' => 'Last 7 Days Traffic'],
+            'month' => ['label' => 'This Month Traffic ('.$previousDay->format('M').')'],
+        ], 'businesses' => []];
+
+        foreach ($businesses as $business => $needle) {
+            $property = $properties->first(function (GoogleAnalyticsProperty $candidate) use ($needle): bool {
+                $projectName = strtolower(preg_replace('/[^a-z0-9]/i', '', $candidate->project?->name ?? ''));
+                return str_contains($projectName, $needle);
+            });
+            $property ??= $properties->first(function (GoogleAnalyticsProperty $candidate) use ($needle): bool {
+                $propertyName = strtolower(preg_replace('/[^a-z0-9]/i', '', $candidate->name));
+                return str_contains($propertyName, $needle);
+            });
+
+            $businessTraffic = ['property_name' => $property?->name, 'property_id' => $property?->property_id, 'metrics' => [], 'error' => null];
+            if ($propertyLookupError) {
+                $businessTraffic['error'] = $propertyLookupError;
+            } elseif (!$property) {
+                $businessTraffic['error'] = 'No GA4 property is assigned or matched to this business.';
+            } else {
+                foreach ($ranges as $period => [$start, $end]) {
+                    try {
+                        $businessTraffic['metrics'][$period] = $googleAnalytics->sessionsByChannel($property, $start, $end);
+                    } catch (Throwable $exception) {
+                        $businessTraffic['error'] = 'GA4 traffic is unavailable for this property.';
+                        Log::warning('GA4 traffic could not be added to the daily email report.', [
+                            'business' => $business, 'property_id' => $property->property_id, 'period' => $period,
+                            'message' => $exception->getMessage(),
+                        ]);
+                        break;
+                    }
+                }
+            }
+            $result['businesses'][$business] = $businessTraffic;
+        }
+
+        return $result;
     }
 
     private function buildReport(MetaAnalyticsService $analytics, AnalyticsReportSummaryService $summaryService, InstagramLoginService $instagram, TikTokService $tiktok, string $reportDate, string $timezone, bool $manual): array

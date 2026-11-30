@@ -8,17 +8,45 @@
         @php($hiddenColumnKeys = ['yesterday_unique_views', 'seven_day_unique_views', 'yesterday_likes', 'seven_day_likes', 'yesterday_shares', 'seven_day_shares', 'yesterday_saves', 'seven_day_saves'])
         @php($visibleColumnCount = count($report['columns']) - count($hiddenColumnKeys))
         @foreach($report['table_groups'] as $tableGroup)
-            @if(!empty($tableGroup['rows']))
+            @php($gaTraffic = data_get($report, 'ga4_traffic.businesses.'.$tableGroup['brand']))
+            @if(!empty($tableGroup['rows']) || $gaTraffic)
                 <h3 style="font-size:15px;margin:18px 0 6px">{{ $tableGroup['brand'] }}</h3>
+                @if(!empty($tableGroup['rows']))
                 <div style="overflow-x:auto;border:1px solid #dce4f0;border-radius:8px;margin-bottom:12px">
                     <table style="border-collapse:collapse;width:100%;min-width:900px;font-size:12px">
                         <thead><tr>@foreach($report['columns'] as $index => $column)@if(!in_array($report['column_keys'][$index], $hiddenColumnKeys, true))<th style="background:#edf3fb;text-align:left;padding:9px;border-bottom:1px solid #dce4f0;white-space:nowrap">{{ $column }}</th>@endif @endforeach</tr></thead>
                         <tbody>@foreach($tableGroup['rows'] as $row)<tr>@foreach($report['column_keys'] as $key)@if(!in_array($key, $hiddenColumnKeys, true))<td style="padding:9px;border-bottom:1px solid #edf1f7;white-space:nowrap;{{ $key === 'yesterday_net_change' && is_numeric($row[$key] ?? null) ? 'color:'.($row[$key] >= 0 ? '#15803d' : '#b42318').';font-weight:bold;' : '' }}">@php($value=$row[$key]??null){{ is_array($value) ? (count($value) ? collect($value)->map(fn($count,$type)=>$type.': '.$count)->join(', ') : '0') : (\App\Support\ReportMetric::isNumericField($key) ? \App\Support\ReportMetric::display($value) : ($value ?? '')) }}</td>@endif @endforeach</tr>@endforeach</tbody>
                     </table>
                 </div>
+                @endif
+                @if($gaTraffic)
+                    <div style="border:1px solid #e1e7f0;border-radius:10px;padding:12px;margin:12px 0 18px;background:#fbfcfe">
+                        <h4 style="font-size:14px;margin:2px 0 10px;color:#172b4d">Daily Traffic Progress</h4>
+                        @if($gaTraffic['error'])
+                            <p style="margin:0;color:#68778b;font-size:12px">{{ $gaTraffic['error'] }}</p>
+                        @else
+                            <table role="presentation" style="border-collapse:separate;border-spacing:6px 0;width:100%;margin:0 0 12px"><tr>
+                                @foreach($report['ga4_traffic']['periods'] as $period => $periodInfo)
+                                    <td style="width:33.33%;vertical-align:top;border:1px solid #e1e7f0;border-top:3px solid {{ $loop->first ? '#3567ed' : ($loop->last ? '#14966a' : '#6652e8') }};border-radius:8px;padding:11px;background:#fff">
+                                        <small style="font-size:10px;color:#53657d;text-transform:uppercase">{{ $periodInfo['label'] }}</small>
+                                        <strong style="display:block;font-size:21px;color:#172b4d;margin-top:5px">{{ number_format($gaTraffic['metrics'][$period]['total'] ?? 0) }}</strong>
+                                    </td>
+                                @endforeach
+                            </tr></table>
+                            @php($channels = collect(['yesterday','last_7_days','month'])->flatMap(fn($period) => array_keys($gaTraffic['metrics'][$period]['channels'] ?? []))->unique()->sort()->values())
+                            <div style="overflow-x:auto;border:1px solid #e1e7f0;border-radius:7px;background:#fff">
+                                <table style="border-collapse:collapse;width:100%;min-width:460px;font-size:12px">
+                                    <thead><tr><th style="background:#f5f7fb;text-align:left;padding:8px;border-bottom:1px solid #e1e7f0">Channel</th><th style="background:#f5f7fb;text-align:left;padding:8px;border-bottom:1px solid #e1e7f0">Yesterday</th><th style="background:#f5f7fb;text-align:left;padding:8px;border-bottom:1px solid #e1e7f0">Last 7 Days</th><th style="background:#f5f7fb;text-align:left;padding:8px;border-bottom:1px solid #e1e7f0">This Month</th></tr></thead>
+                                    <tbody>
+                                    @foreach($channels as $channel)<tr><td style="padding:8px;border-bottom:1px solid #edf1f7">{{ $channel }}</td>@foreach(['yesterday','last_7_days','month'] as $period)<td style="padding:8px;text-align:left;border-bottom:1px solid #edf1f7">{{ number_format($gaTraffic['metrics'][$period]['channels'][$channel] ?? 0) }}</td>@endforeach</tr>@endforeach</tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </div>
+                @endif
             @endif
         @endforeach
-        @if(collect($report['table_groups'])->every(fn ($group) => empty($group['rows'])))
+        @if(collect($report['table_groups'])->every(fn ($group) => empty($group['rows'])) && collect($report['ga4_traffic']['businesses'] ?? [])->every(fn ($business) => !empty($business['error'])))
             <p style="padding:14px;text-align:center;color:#68778b">No active Facebook, Instagram, or TikTok accounts were found.</p>
         @endif
         @if(!empty($report['comment_report_rows']))
