@@ -96,9 +96,7 @@
                             <label for="project_name" class="form-label">Project Name <span class="text-danger">*</span></label>
                             <select id="project_name" name="project_name" class="form-select @error('project_name') is-invalid @enderror" required>
                                 <option value="">Select project</option>
-                                @foreach($projectNames as $projectName)
-                                    <option value="{{ $projectName }}" @selected(old('project_name') === $projectName)>{{ $projectName }}</option>
-                                @endforeach
+                                @include('comment-reports.partials.project-options', ['projectOptionValue' => 'name', 'selectedProject' => old('project_name')])
                             </select>
                             @error('project_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
@@ -141,6 +139,7 @@
         </form>
     </div>
 </div>
+
 @endsection
 
 @push('scripts')

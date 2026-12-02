@@ -46,11 +46,27 @@
                 @endif
             @endif
         @endforeach
+        <h2 style="font-size:18px;margin:24px 0 8px">Online Review Performance</h2>
+        @php($reviewTrackings = $report['online_review_performance'] ?? collect())
+        @if($reviewTrackings->isEmpty())
+            <p style="margin:0 0 12px;color:#68778b;font-size:12px">No online review tracking has been configured.</p>
+        @else
+            <div style="overflow-x:auto;border:1px solid #dce4f0;border-radius:8px;margin-bottom:12px">
+                <table style="border-collapse:collapse;width:100%;min-width:600px;font-size:12px">
+                    <thead><tr><th style="background:#edf3fb;text-align:left;padding:9px;border-bottom:1px solid #dce4f0">Project</th><th style="background:#edf3fb;text-align:left;padding:9px;border-bottom:1px solid #dce4f0">Platform</th><th style="background:#edf3fb;text-align:right;padding:9px;border-bottom:1px solid #dce4f0">Total Reviews</th><th style="background:#edf3fb;text-align:right;padding:9px;border-bottom:1px solid #dce4f0">Added Yesterday</th><th style="background:#edf3fb;text-align:right;padding:9px;border-bottom:1px solid #dce4f0">Last 7 Days</th></tr></thead>
+                    <tbody>@foreach($reviewTrackings as $reviewTracking)<tr>
+                        <td style="padding:9px;border-bottom:1px solid #edf1f7">{{ $reviewTracking->project?->name }}</td>
+                        <td style="padding:9px;border-bottom:1px solid #edf1f7">{{ ['google_review' => 'Google Review', 'tripadvisor' => 'Tripadvisor'][$reviewTracking->account_type] ?? $reviewTracking->account_type }}</td>
+                        <td style="padding:9px;text-align:right;border-bottom:1px solid #edf1f7">{{ number_format($reviewTracking->total_reviews) }}</td><td style="padding:9px;text-align:right;border-bottom:1px solid #edf1f7">{{ number_format($reviewTracking->reviews_added_today) }}</td><td style="padding:9px;text-align:right;border-bottom:1px solid #edf1f7">{{ number_format($reviewTracking->reviews_added_last_7_days) }}</td>
+                    </tr>@endforeach</tbody>
+                </table>
+            </div>
+        @endif
         @if(collect($report['table_groups'])->every(fn ($group) => empty($group['rows'])) && collect($report['ga4_traffic']['businesses'] ?? [])->every(fn ($business) => !empty($business['error'])))
             <p style="padding:14px;text-align:center;color:#68778b">No active Facebook, Instagram, or TikTok accounts were found.</p>
         @endif
         @if(!empty($report['comment_report_rows']))
-        <h2 style="font-size:18px;margin:24px 0 8px">Comments report summary</h2>
+        <h2 style="font-size:18px;margin:24px 0 8px">Comments Report Summary</h2>
         <p style="margin:0 0 12px;color:#68778b;font-size:12px">Comments totals are grouped by report date. {{ $report['comment_day_label'] }}: {{ $report['comment_day_date'] }} &nbsp;|&nbsp; Last 7 days: {{ $report['comment_seven_day_label'] }}</p>
         <div style="overflow-x:auto;border:1px solid #dce4f0;border-radius:8px;margin-bottom:12px">
             <table style="border-collapse:collapse;width:100%;min-width:600px;font-size:12px">
@@ -98,7 +114,7 @@
             </table>
         </div>
         @endif
-        <h2 style="font-size:18px;margin:24px 0 8px">Performance summary</h2>
+        <h2 style="font-size:18px;margin:24px 0 8px">Performance Summary</h2>
         <p style="margin:0 0 12px;color:#68778b;font-size:12px">Current period: {{ $report['current_period']['label'] }} &nbsp;|&nbsp; Previous period: {{ $report['previous_period']['label'] }}</p>
         @foreach($report['brand_summaries'] as $brandSummary)
             <h3 style="font-size:15px;margin:16px 0 5px">{{ $brandSummary['brand'] }}</h3>

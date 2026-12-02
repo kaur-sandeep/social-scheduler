@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\ProjectSettingsController;
 use App\Http\Controllers\Admin\PostImportController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\CommentReportController;
+use App\Http\Controllers\Admin\OnlineReviewTrackingController;
 use App\Http\Controllers\Admin\GoogleAnalyticsController;
 
 Route::middleware('guest')->group(function () {
@@ -91,6 +92,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/comment-reports/{commentReport}/edit', [CommentReportController::class, 'edit'])->name('comment-reports.edit');
     Route::put('/comment-reports/{commentReport}', [CommentReportController::class, 'update'])->name('comment-reports.update');
     Route::delete('/comment-reports/{commentReport}', [CommentReportController::class, 'destroy'])->name('comment-reports.destroy');
+    Route::get('/online-reviews', [OnlineReviewTrackingController::class, 'index'])->name('online-reviews.index');
+    Route::get('/online-reviews/lookup', [OnlineReviewTrackingController::class, 'lookup'])->name('online-reviews.lookup');
+    Route::post('/online-reviews', [OnlineReviewTrackingController::class, 'store'])->name('online-reviews.store');
+    Route::get('/online-reviews/{tracking}/history', [OnlineReviewTrackingController::class, 'history'])->name('online-reviews.history');
+    Route::put('/online-reviews/{tracking}/history/{day}', [OnlineReviewTrackingController::class, 'updateDay'])->name('online-reviews.history.update');
     Route::post('/admin/analytics/send-test-report', [AnalyticsController::class, 'sendTestReport'])->name('analytics.send-test-report');
     Route::view('/media-library', 'media.index')->name('media.index');
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');

@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Mail\DailySocialPerformanceReport;
 use App\Models\Post;
 use App\Models\Project;
+use App\Models\OnlineReviewTracking;
+use App\Models\OnlineReviewTrackingDay;
 use App\Models\SocialAccount;
 use App\Models\SocialPage;
 use App\Models\User;
@@ -152,6 +154,8 @@ class DailySocialSummaryReportTest extends TestCase
         $project = Project::create(['user_id' => $user->id, 'name' => 'Preview Project']);
         $account = SocialAccount::create(['user_id' => $user->id, 'project_id' => $project->id, 'provider' => 'facebook', 'provider_user_id' => 'preview-user', 'user_access_token' => 'token']);
         $page = SocialPage::create(['social_account_id' => $account->id, 'provider' => 'facebook', 'page_id' => 'preview-page', 'page_name' => 'Preview Page', 'page_access_token' => 'page-token', 'status' => 'active']);
+        $reviewTracking = OnlineReviewTracking::create(['project_id' => $project->id, 'account_type' => 'google_review', 'initial_total_reviews' => 40]);
+        OnlineReviewTrackingDay::create(['online_review_tracking_id' => $reviewTracking->id, 'report_date' => '2026-11-02', 'reviews_added' => 2]);
         $analytics = Mockery::mock(MetaAnalyticsService::class);
         $analytics->shouldReceive('dashboardForDailyReport')->twice()->withArgs(fn ($candidate, $platform) => $candidate->is($page) && $platform === 'facebook')
             ->andReturn(['account' => ['followers_count' => 42], 'insights' => [], 'media' => []]);
@@ -164,6 +168,10 @@ class DailySocialSummaryReportTest extends TestCase
         Mail::assertNothingSent();
         $this->assertDatabaseMissing('daily_social_reports', ['report_date' => '2026-11-02']);
         Storage::disk('local')->assertExists('reports/previews/daily-social-performance-2026-11-02.csv');
+        Storage::disk('local')->assertExists('reports/previews/daily-social-performance-2026-11-02.html');
+        $this->assertStringContainsString('ONLINE REVIEW PERFORMANCE', Storage::disk('local')->get('reports/previews/daily-social-performance-2026-11-02.html'));
+        $this->assertStringContainsString('Preview Project', Storage::disk('local')->get('reports/previews/daily-social-performance-2026-11-02.html'));
+        $this->assertStringContainsString('42', Storage::disk('local')->get('reports/previews/daily-social-performance-2026-11-02.html'));
         $this->assertStringContainsString('Preview Page', Storage::disk('local')->get('reports/previews/daily-social-performance-2026-11-02.csv'));
     }
 

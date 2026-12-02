@@ -14,4 +14,5 @@ class Project extends Model
     public function socialAppCredentials() { return $this->hasMany(SocialAppCredential::class); }
     public function socialAccounts() { return $this->hasMany(SocialAccount::class); }
     public function posts() { return $this->hasMany(Post::class); }
+    public function onlineReviewTrackings() { return $this->hasMany(OnlineReviewTracking::class); }
 }

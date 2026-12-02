@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\CommentReport;
+use App\Models\Project;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,8 +14,6 @@ use Illuminate\View\View;
 class CommentReportController extends Controller
 {
     private const ACCOUNT_TYPES = ['Facebook', 'Instagram', 'TikTok'];
-    private const PROJECT_NAMES = ['Belize On Top', 'Wheels Belize', 'Tourist Point'];
-
     public function index(Request $request): View
     {
         $reportQuery = CommentReport::where('user_id', $request->user()->id);
@@ -30,7 +29,7 @@ class CommentReportController extends Controller
             'reports' => $reports,
             'reportCount' => $reportCount,
             'accountTypes' => self::ACCOUNT_TYPES,
-            'projectNames' => self::PROJECT_NAMES,
+            'projects' => Project::where('user_id', $request->user()->id)->orderBy('name')->get(),
         ]);
     }
 
@@ -40,17 +39,20 @@ class CommentReportController extends Controller
             ->with('posts')
             ->findOrFail($commentReport);
 
+        $projectNames = Project::where('user_id', $request->user()->id)->orderBy('name')->pluck('name');
+        if (! $projectNames->contains($report->project_name)) $projectNames->push($report->project_name);
+
         return view('comment-reports.edit', [
             'report' => $report,
             'accountTypes' => self::ACCOUNT_TYPES,
-            'projectNames' => self::PROJECT_NAMES,
+            'projectNames' => $projectNames,
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'project_name' => ['required', 'string', Rule::in(self::PROJECT_NAMES)],
+            'project_name' => ['required', 'string', Rule::in(Project::where('user_id', $request->user()->id)->pluck('name')->all())],
             'account_type' => ['required', 'string', Rule::in(self::ACCOUNT_TYPES)],
             'report_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'number_of_comments' => ['required', 'integer', 'min:1', 'max:100'],
@@ -84,8 +86,9 @@ class CommentReportController extends Controller
     public function update(Request $request, int $commentReport): RedirectResponse
     {
         $report = CommentReport::where('user_id', $request->user()->id)->findOrFail($commentReport);
+        $projectNames = Project::where('user_id', $request->user()->id)->pluck('name')->push($report->project_name)->unique()->all();
         $validated = $request->validate([
-            'project_name' => ['required', 'string', Rule::in(self::PROJECT_NAMES)],
+            'project_name' => ['required', 'string', Rule::in($projectNames)],
             'account_type' => ['required', 'string', Rule::in(self::ACCOUNT_TYPES)],
             'report_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'number_of_comments' => ['required', 'integer', 'min:1', 'max:100'],

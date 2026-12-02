@@ -9,6 +9,7 @@ use App\Models\GoogleAnalyticsProperty;
 use App\Models\SocialPage;
 use App\Services\AnalyticsReportSummaryService;
 use App\Services\GoogleAnalyticsService;
+use App\Services\OnlineReviewTrackingSummary;
 use App\Services\Social\MetaAnalyticsService;
 use App\Services\Social\InstagramLoginService;
 use App\Services\Social\TikTokService;
@@ -46,7 +47,7 @@ class SendDailySocialSummary extends Command
         'yesterday_shares', 'seven_day_shares', 'yesterday_saves', 'seven_day_saves',
     ];
 
-    public function handle(MetaAnalyticsService $analytics, AnalyticsReportSummaryService $summaryService, InstagramLoginService $instagram, TikTokService $tiktok, GoogleAnalyticsService $googleAnalytics): int
+    public function handle(MetaAnalyticsService $analytics, AnalyticsReportSummaryService $summaryService, InstagramLoginService $instagram, TikTokService $tiktok, GoogleAnalyticsService $googleAnalytics, OnlineReviewTrackingSummary $reviewTracking): int
     {
         $timezone = config('social_reports.timezone', 'Asia/Kolkata');
         try {
@@ -95,6 +96,7 @@ class SendDailySocialSummary extends Command
         try {
             $report = $this->buildReport($analytics, $summaryService, $instagram, $tiktok, $reportDate, $timezone, $manual);
             $report['ga4_traffic'] = $this->buildGa4Traffic($googleAnalytics, $reportDate, $timezone);
+            $report['online_review_performance'] = $reviewTracking->forDate($reportDate);
             Log::info('Daily social performance report data generated.', [
                 'report_date' => $reportDate,
                 'period' => $report['period_label'],
@@ -759,11 +761,14 @@ class SendDailySocialSummary extends Command
         $csv = $mailable->csvContent();
         $path = 'reports/previews/daily-social-performance-'.$report['report_date'].'.csv';
         Storage::disk('local')->put($path, $csv);
+        $htmlPath = 'reports/previews/daily-social-performance-'.$report['report_date'].'.html';
+        Storage::disk('local')->put($htmlPath, $mailable->render());
         $this->info('Preview generated without sending email.');
         $this->line('CSV: '.storage_path('app/'.$path));
+        $this->line('Email preview: '.storage_path('app/'.$htmlPath));
         $this->line('Account rows: '.count($report['rows']));
         foreach ($report['rows'] as $row) $this->line($row['project'].' | '.$row['account_type'].' | '.$row['account_name'].' | Followers: '.ReportMetric::display($row['followers']).' | Net change: '.ReportMetric::display($row['yesterday_net_change']).' | Views: '.ReportMetric::display($row['yesterday_views']));
         if ($report['highlights']) $this->line('Highlights: '.implode(' ', $report['highlights']));
-        Log::info('Daily social performance preview generated.', ['report_date' => $report['report_date'], 'csv_path' => $path, 'account_rows' => count($report['rows'])]);
+        Log::info('Daily social performance preview generated.', ['report_date' => $report['report_date'], 'csv_path' => $path, 'html_path' => $htmlPath, 'account_rows' => count($report['rows'])]);
     }
 }

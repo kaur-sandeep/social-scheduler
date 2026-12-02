@@ -29,6 +29,7 @@
             <a class="nav-link {{ request()->routeIs('posts.imports.*') ? 'active' : '' }}" href="{{ route('posts.imports.index') }}"><i class="bi bi-file-earmark-arrow-up"></i> Import Posts</a>
             <a class="nav-link {{ request()->routeIs('analytics.*', 'accounts.analytics') ? 'active' : '' }}" href="{{ route('analytics.index') }}"><i class="bi bi-bar-chart"></i> Analytics</a>
             <a class="nav-link {{ request()->routeIs('comment-reports.*') ? 'active' : '' }}" href="{{ route('comment-reports.index') }}"><i class="bi bi-chat-square-text"></i> Comment Report</a>
+            <a class="nav-link {{ request()->routeIs('online-reviews.*') ? 'active' : '' }}" href="{{ route('online-reviews.index') }}"><i class="bi bi-star"></i> Online Review Tracking</a>
         </nav>
         @if(auth()->user()->is_admin)
         <div class="sidebar-section">Integrations</div>
@@ -63,7 +64,9 @@
             <div class="topbar-actions">
                 @if(request()->routeIs('comment-reports.index'))
                     <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#addCommentReportModal"><i class="bi bi-plus-lg"></i> Add Comment Report</button>
-                @elseif(!request()->routeIs('comment-reports.edit'))
+                @elseif(request()->routeIs('online-reviews.index'))
+                    <button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#reviewTrackingModal"><i class="bi bi-star me-1"></i> Add Review Tracking</button>
+                @elseif(!request()->routeIs('comment-reports.edit', 'online-reviews.history'))
                     <a class="btn btn-primary" href="{{ route('posts.create') }}"><i class="bi bi-plus-lg"></i> New Post</a>
                 @endif
                 <form method="post" action="{{ route('logout') }}">
