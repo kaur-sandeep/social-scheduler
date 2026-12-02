@@ -44,7 +44,7 @@
 @media(max-width:680px){.ga-period-grid{grid-template-columns:1fr}.ga-traffic{padding:14px}}
 </style>
 <section class="ga-traffic">
-    <div class="ga-traffic-heading"><div><h2>Daily Traffic Progress</h2><div class="text-muted small">GA4 sessions across assigned or matching connected properties</div></div><span class="text-muted small">Source: Google Analytics 4</span></div>
+    <div class="ga-traffic-heading"><div><h2>Traffic Progress</h2><div class="text-muted small">GA4 sessions across assigned or matching connected properties</div></div><span class="text-muted small">Source: Google Analytics 4</span></div>
     <div class="ga-period-grid">
         @foreach($trafficLabels as $key => $label)
             <div class="ga-period-card"><small>{{ $label }}</small><strong>{{ number_format($trafficTotals[$key] ?? 0) }}</strong></div>

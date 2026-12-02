@@ -21,7 +21,7 @@
                 @endif
                 @if($gaTraffic)
                     <div style="border:1px solid #e1e7f0;border-radius:10px;padding:12px;margin:12px 0 18px;background:#fbfcfe">
-                        <h4 style="font-size:14px;margin:2px 0 10px;color:#172b4d">Daily Traffic Progress</h4>
+                        <h4 style="font-size:14px;margin:2px 0 10px;color:#172b4d">Traffic Progress</h4>
                         @if($gaTraffic['error'])
                             <p style="margin:0;color:#68778b;font-size:12px">{{ $gaTraffic['error'] }}</p>
                         @else
