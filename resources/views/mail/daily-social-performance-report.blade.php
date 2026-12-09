@@ -33,6 +33,16 @@
                                     </td>
                                 @endforeach
                             </tr></table>
+                            @if($tableGroup['brand'] === 'Tourist Point' && isset($report['specific_url_traffic']))
+                                @php($urlTraffic = $report['specific_url_traffic'])
+                                <h4 style="font-size:14px;margin:14px 0 8px;color:#172b4d">Specific URL Traffic Performance</h4>
+                                <div style="overflow-x:auto;border:1px solid #e1e7f0;border-radius:7px;background:#fff;margin-bottom:12px">
+                                    <table style="border-collapse:collapse;width:100%;min-width:600px;font-size:12px">
+                                        <thead><tr><th style="background:#f5f7fb;text-align:left;padding:8px;border-bottom:1px solid #e1e7f0">URL / Campaign</th>@foreach($urlTraffic['periods'] as $period => $label)<th style="background:#f5f7fb;text-align:right;padding:8px;border-bottom:1px solid #e1e7f0">{{ $label }}</th>@endforeach</tr></thead>
+                                        <tbody>@foreach($urlTraffic['entries'] as $entry)<tr><td style="padding:8px;border-bottom:1px solid #edf1f7"><strong>{{ $entry['name'] }}</strong><br><a href="{{ $entry['url'] }}" style="color:#1769aa;overflow-wrap:anywhere">{{ $entry['url'] }}</a></td>@foreach($urlTraffic['periods'] as $period => $label)<td style="padding:8px;text-align:right;border-bottom:1px solid #edf1f7">{{ isset($entry['errors'][$period]) ? 'Unavailable' : number_format($entry['sessions'][$period] ?? 0) }}</td>@endforeach</tr>@endforeach</tbody>
+                                    </table>
+                                </div>
+                            @endif
                             @php($channels = collect(['yesterday','last_7_days','month'])->flatMap(fn($period) => array_keys($gaTraffic['metrics'][$period]['channels'] ?? []))->unique()->sort()->values())
                             <div style="overflow-x:auto;border:1px solid #e1e7f0;border-radius:7px;background:#fff">
                                 <table style="border-collapse:collapse;width:100%;min-width:460px;font-size:12px">
@@ -43,6 +53,12 @@
                             </div>
                         @endif
                     </div>
+                @endif
+                @if($tableGroup['brand'] === 'Tourist Point' && ($report['shopify_sales']['total_orders'] ?? 0) > 0)
+                    @include('mail.partials.shopify-sales-performance', ['shopify' => $report['shopify_sales']])
+                @endif
+                @if($tableGroup['brand'] === 'Wheels Belize' && isset($report['kotina_sales']))
+                    @include('mail.partials.kotina-sales-performance', ['sales' => $report['kotina_sales']])
                 @endif
             @endif
         @endforeach

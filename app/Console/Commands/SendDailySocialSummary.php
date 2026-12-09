@@ -9,7 +9,9 @@ use App\Models\GoogleAnalyticsProperty;
 use App\Models\SocialPage;
 use App\Services\AnalyticsReportSummaryService;
 use App\Services\GoogleAnalyticsService;
+use App\Services\KotinaSalesReportService;
 use App\Services\OnlineReviewTrackingSummary;
+use App\Services\ShopifySalesReportService;
 use App\Services\Social\MetaAnalyticsService;
 use App\Services\Social\InstagramLoginService;
 use App\Services\Social\TikTokService;
@@ -47,13 +49,14 @@ class SendDailySocialSummary extends Command
         'yesterday_shares', 'seven_day_shares', 'yesterday_saves', 'seven_day_saves',
     ];
 
-    public function handle(MetaAnalyticsService $analytics, AnalyticsReportSummaryService $summaryService, InstagramLoginService $instagram, TikTokService $tiktok, GoogleAnalyticsService $googleAnalytics, OnlineReviewTrackingSummary $reviewTracking): int
+    public function handle(MetaAnalyticsService $analytics, AnalyticsReportSummaryService $summaryService, InstagramLoginService $instagram, TikTokService $tiktok, GoogleAnalyticsService $googleAnalytics, OnlineReviewTrackingSummary $reviewTracking, ShopifySalesReportService $shopify, KotinaSalesReportService $kotina): int
     {
         $timezone = config('social_reports.timezone', 'Asia/Kolkata');
         try {
             $reportDate = $this->option('date')
                 ? Carbon::parse($this->option('date'), $timezone)->toDateString()
-                : now($timezone)->toDateString();
+                 : now($timezone)->toDateString(); // Default to today.
+                //: now($timezone)->subDay()->toDateString(); // Temporary: use yesterday to check Shopify orders.
         } catch (Throwable) {
             $this->error('The --date option must be a valid date such as 2026-11-02.');
             return self::FAILURE;
@@ -96,7 +99,27 @@ class SendDailySocialSummary extends Command
         try {
             $report = $this->buildReport($analytics, $summaryService, $instagram, $tiktok, $reportDate, $timezone, $manual);
             $report['ga4_traffic'] = $this->buildGa4Traffic($googleAnalytics, $reportDate, $timezone);
+            $touristPointPropertyId = $report['ga4_traffic']['businesses']['Tourist Point']['property_id'] ?? null;
+            $report['specific_url_traffic'] = $this->buildSpecificUrlTraffic($googleAnalytics, $reportDate, $timezone, $touristPointPropertyId);
             $report['online_review_performance'] = $reviewTracking->forDate($reportDate);
+            if (config('services.shopify.enabled')) {
+                try {
+                    // Shopify's "today" follows the store timezone, even if the overall
+                    // report is being regenerated for a different --date.
+                    $shopifyTimezone = config('services.shopify.timezone', $timezone);
+                    $shopifyDate = now($shopifyTimezone)->toDateString();
+                    $report['shopify_sales'] = $shopify->getDailySalesReport($shopifyDate);
+                } catch (Throwable $exception) {
+                    Log::warning('Shopify sales report data is unavailable; continuing with the social report.', ['report_date' => $reportDate, 'message' => $exception->getMessage()]);
+                }
+            }
+            if (config('services.kotina.enabled')) {
+                try {
+                    $report['kotina_sales'] = $kotina->getDailySalesReport();
+                } catch (Throwable $exception) {
+                    Log::warning('Kotina sales report data is unavailable; continuing with the social report.', ['report_date' => $reportDate, 'message' => $exception->getMessage()]);
+                }
+            }
             Log::info('Daily social performance report data generated.', [
                 'report_date' => $reportDate,
                 'period' => $report['period_label'],
@@ -202,6 +225,52 @@ class SendDailySocialSummary extends Command
         }
 
         return $result;
+    }
+
+    /** Track each campaign independently using the same date windows/property lookup as Traffic Progress. */
+    private function buildSpecificUrlTraffic(GoogleAnalyticsService $googleAnalytics, string $reportDate, string $timezone, ?string $propertyId): array
+    {
+        $reportDay = Carbon::parse($reportDate, $timezone);
+        $ranges = [
+            'yesterday' => [$reportDay->toDateString(), $reportDay->toDateString()],
+            'last_7_days' => [$reportDay->copy()->subDays(6)->toDateString(), $reportDay->toDateString()],
+            'month' => [$reportDay->copy()->startOfMonth()->toDateString(), $reportDay->toDateString()],
+        ];
+        $definitions = [
+            'Alaia Page' => ['url' => 'https://touristpointbelize.com/alaia/', 'filters' => [
+                'landingPage' => ['matchType' => 'FULL_REGEXP', 'value' => '^/alaia/?$'],
+            ]],
+            'Airport Middle Ad Page' => ['url' => 'https://touristpointbelize.com/download-app/?utm_source=airport&utm_medium=offline&utm_campaign=airport_middle_ad', 'filters' => [
+                'landingPage' => ['matchType' => 'FULL_REGEXP', 'value' => '^/download-app/?$'],
+                'sessionCampaignName' => 'airport_middle_ad',
+            ]],
+            'Airport Full Ad Page' => ['url' => 'https://touristpointbelize.com/download-app/?utm_source=airport&utm_medium=offline&utm_campaign=airport_full_ad', 'filters' => [
+                'landingPage' => ['matchType' => 'FULL_REGEXP', 'value' => '^/download-app/?$'],
+                'sessionCampaignName' => 'airport_full_ad',
+            ]],
+        ];
+        $property = $propertyId
+            ? GoogleAnalyticsProperty::with('account')->where('property_id', $propertyId)->where('status', '!=', 'unavailable')->first()
+            : null;
+
+        $result = [];
+        foreach ($definitions as $name => $definition) {
+            $entry = ['name' => $name, 'url' => $definition['url'], 'sessions' => [], 'errors' => []];
+            foreach ($ranges as $period => [$start, $end]) {
+                if (! $property) {
+                    $entry['errors'][$period] = 'No Tourist Point GA4 property is configured.';
+                    continue;
+                }
+                try {
+                    $entry['sessions'][$period] = $googleAnalytics->sessionsForLandingPage($property, $start, $end, $definition['filters']);
+                } catch (Throwable $exception) {
+                    $entry['errors'][$period] = 'GA4 traffic is unavailable.';
+                    Log::warning('Specific URL GA4 traffic unavailable.', ['tracking_name' => $name, 'period' => $period, 'message' => $exception->getMessage()]);
+                }
+            }
+            $result[] = $entry;
+        }
+        return ['periods' => ['yesterday' => 'Yesterday', 'last_7_days' => 'Last 7 Days', 'month' => 'This Month ('.$reportDay->format('M').')'], 'entries' => $result];
     }
 
     private function buildReport(MetaAnalyticsService $analytics, AnalyticsReportSummaryService $summaryService, InstagramLoginService $instagram, TikTokService $tiktok, string $reportDate, string $timezone, bool $manual): array

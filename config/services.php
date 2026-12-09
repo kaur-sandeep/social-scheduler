@@ -59,4 +59,20 @@ return [
         'model' => env('OPENROUTER_MODEL', 'openai/gpt-4o-mini'),
     ],
 
+    'shopify' => [
+        'enabled' => (bool) env('SHOPIFY_ENABLED', false),
+        'store_domain' => env('SHOPIFY_STORE_DOMAIN'),
+        'client_id' => env('SHOPIFY_CLIENT_ID'),
+        'client_secret' => env('SHOPIFY_CLIENT_SECRET'),
+        'api_version' => env('SHOPIFY_API_VERSION', '2026-10'),
+        'timezone' => env('SHOPIFY_TIMEZONE', 'America/Belize'),
+    ],
+
+    'kotina' => [
+        'enabled' => (bool) env('KOTINA_ENABLED', false),
+        'sales_report_url' => env('KOTINA_SALES_REPORT_URL', 'https://api.kotina.com/apigateway/OwnerezProperty/GetTodaySalesReport'),
+        'user_id' => env('KOTINA_USER_ID'),
+        'company_id' => env('KOTINA_COMPANY_ID'),
+    ],
+
 ];

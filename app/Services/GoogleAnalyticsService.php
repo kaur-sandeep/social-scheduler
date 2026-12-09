@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\GoogleAnalyticsAccount;
 use App\Models\GoogleAnalyticsProperty;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class GoogleAnalyticsService
@@ -121,5 +122,32 @@ class GoogleAnalyticsService
         }
         arsort($channels);
         return ['total' => array_sum($channels), 'channels' => $channels];
+    }
+
+    /** Return session totals for one specific landing page/campaign combination. */
+    public function sessionsForLandingPage(GoogleAnalyticsProperty $property, string $startDate, string $endDate, array $filters): int
+    {
+        $token = $this->refresh($property->account);
+        $expressions = [];
+        foreach ($filters as $dimension => $filter) {
+            $filter = is_array($filter) ? $filter : ['value' => $filter, 'matchType' => 'EXACT'];
+            $expressions[] = ['filter' => ['fieldName' => $dimension, 'stringFilter' => ['matchType' => $filter['matchType'], 'value' => $filter['value'], 'caseSensitive' => false]]];
+        }
+        $response = Http::withToken($token)->post('https://analyticsdata.googleapis.com/v1beta/properties/'.$property->property_id.':runReport', [
+            'dateRanges' => [['startDate' => $startDate, 'endDate' => $endDate]],
+            'metrics' => [['name' => 'sessions']],
+            'dimensions' => array_map(fn ($name) => ['name' => $name], array_keys($filters)),
+            'dimensionFilter' => count($expressions) === 1 ? $expressions[0] : ['andGroup' => ['expressions' => $expressions]],
+        ]);
+        if (! $response->successful()) {
+            $error = $response->json('error', []);
+            Log::warning('GA4 specific URL report request failed.', [
+                'http_status' => $response->status(),
+                'api_status' => $error['status'] ?? null,
+                'api_message' => is_string($error['message'] ?? null) ? mb_substr($error['message'], 0, 500) : null,
+            ]);
+            throw new RuntimeException('GA4 specific URL report failed (HTTP '.$response->status().', '.($error['status'] ?? $response->status()).').');
+        }
+        return array_sum(array_map(fn ($row) => (int) ($row['metricValues'][0]['value'] ?? 0), $response->json('rows', [])));
     }
 }
