@@ -259,11 +259,18 @@ class MetaAnalyticsService
         $id = $ig ? $page->instagram_business_id : $page->page_id;
         if (! $id || $page->status !== 'active') throw new RuntimeException('This professional account is not connected.');
         $token = $page->page_access_token;
-        $account = $this->get('/'.$id, ['fields' => $ig ? 'id,username,media_count,followers_count' : 'id,name,fan_count', 'access_token' => $token]);
+        $account = $this->get('/'.$id, ['fields' => $ig ? 'id,username,media_count,followers_count,follows_count' : 'id,name,fan_count', 'access_token' => $token]);
         if (! $ig) {
             $followerAccount = $this->get('/'.$id, ['fields' => 'followers_count', 'access_token' => $token], true);
             if (! ($followerAccount['_analytics_error'] ?? false) && array_key_exists('followers_count', $followerAccount)) {
                 $account['followers_count'] = $followerAccount['followers_count'];
+            }
+            // A Facebook Page's followed Pages are available through its likes edge.
+            $followingPages = $this->get('/'.$id.'/likes', [
+                'summary' => 'true', 'limit' => 0, 'access_token' => $token,
+            ], true);
+            if (! ($followingPages['_analytics_error'] ?? false) && is_numeric(data_get($followingPages, 'summary.total_count'))) {
+                $account['following_count'] = (int) data_get($followingPages, 'summary.total_count');
             }
         }
         // Request metrics independently: Meta can reject a whole batch when one metric is

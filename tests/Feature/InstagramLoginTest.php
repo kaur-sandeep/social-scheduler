@@ -90,7 +90,7 @@ class InstagramLoginTest extends TestCase
         Http::fake(function ($request) {
             $url = $request->url();
             if (str_ends_with(parse_url($url, PHP_URL_PATH), '/ig-123')) {
-                return Http::response(['user_id' => 'ig-123', 'username' => 'belizeontop', 'media_count' => 27, 'followers_count' => 340], 200);
+                return Http::response(['user_id' => 'ig-123', 'username' => 'belizeontop', 'media_count' => 27, 'followers_count' => 340, 'follows_count' => 82], 200);
             }
             if (str_contains($url, '/ig-123/insights')) {
                 $metric = $request['metric'];
@@ -110,6 +110,7 @@ class InstagramLoginTest extends TestCase
         $data = app(InstagramLoginService::class)->dashboardForDailyReport($page, '2026-10-29', '2026-11-04');
 
         $this->assertSame(340, $data['account']['followers_count']);
+        $this->assertSame(82, $data['account']['following_count']);
         $this->assertSame(27, $data['account']['media_count']);
         $this->assertCount(1, $data['media']);
         $this->assertSame(8, $data['media'][0]['metrics']['likes']);

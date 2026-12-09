@@ -5,7 +5,7 @@ namespace App\Support;
 final class ReportMetric
 {
     private const NUMERIC_FIELDS = [
-        'followers', 'yesterday_net_change', 'yesterday_follows', 'yesterday_unfollows', 'total_posts',
+        'followers', 'following', 'yesterday_net_change', 'yesterday_follows', 'yesterday_unfollows', 'total_posts',
         'yesterday_posts', 'seven_day_posts', 'seven_day_views', 'yesterday_views', 'seven_day_unique_views',
         'yesterday_unique_views', 'seven_day_likes', 'yesterday_likes', 'seven_day_comments', 'yesterday_comments',
         'seven_day_shares', 'yesterday_shares', 'seven_day_saves', 'yesterday_saves',

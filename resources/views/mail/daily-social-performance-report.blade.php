@@ -1,10 +1,56 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Daily Social Media Performance Report</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Daily Social Media Performance Report</title>
+    <style>@media only screen and (max-width:600px){.sales-tile-cell{display:block!important;width:100%!important;padding:0 0 10px!important}.sales-tiles{width:100%!important}}</style>
+</head>
 <body style="margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#17243a">
 <div style="width:100%;margin:0;padding:0">
     <main style="background:transparent;padding:0;border:0;border-radius:0">
         <p style="margin:0 0 18px;color:#35465e;line-height:1.55">Hello Team,<br>Please find the social media report below.</p>
+        @php
+            $kotinaBookings = collect(data_get($report, 'kotina_sales.bookings', []))
+                ->filter(fn ($booking) => is_array($booking) && (filled($booking['booking_number'] ?? null) || filled($booking['property'] ?? null) || filled($booking['total_price'] ?? null)))
+                ->values();
+            $shopifyOrders = collect(data_get($report, 'shopify_sales.orders', []));
+            $hasKotinaSales = $kotinaBookings->isNotEmpty();
+            $hasShopifySales = $shopifyOrders->isNotEmpty();
+            $salesTileCount = (int) $hasKotinaSales + (int) $hasShopifySales;
+            $kotinaSalesTotal = data_get($report, 'kotina_sales.total_sales');
+            $kotinaBookingTotal = is_numeric(data_get($report, 'kotina_sales.total_bookings'))
+                ? (int) data_get($report, 'kotina_sales.total_bookings')
+                : $kotinaBookings->count();
+            $shopifyTotalOrders = $shopifyOrders->count();
+            $shopifySalesTotal = data_get($report, 'shopify_sales.total_sales');
+        @endphp
+        @if($salesTileCount > 0)
+            <h2 style="font-size:18px;margin:0 0 8px;color:#172b4d">Sales Overview</h2>
+            <table role="presentation" class="sales-tiles" style="border-collapse:separate;border-spacing:8px 0;width:calc(100% + 16px);margin:0 0 18px  -8px;table-layout:fixed"><tr>
+                @if($hasKotinaSales)
+                    <td class="sales-tile-cell" style="width:50%;vertical-align:top;padding:0 4px 8px">
+                        <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;background:#eff7ff;border:1px solid #c8def5;border-radius:9px"><tr><td style="padding:13px">
+                            <h3 style="font-size:15px;margin:0 0 10px;color:#173b63">Wheels Belize Sales</h3>
+                            <table role="presentation" style="width:100%;border-collapse:collapse;font-size:12px;color:#35465e"><tr>
+                                <td style="padding:5px 6px 5px 0">Total Bookings<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ number_format($kotinaBookingTotal) }}</strong></td>
+                                <td style="padding:5px 6px">Total Sales Amount (USD)<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric($kotinaSalesTotal) ? '$'.number_format((float) $kotinaSalesTotal, 2) : 'Unavailable' }}</strong></td>
+                                <td style="padding:5px 0 5px 6px">Carts Out on Rent Today<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric(data_get($report, 'kotina_sales.cart_out_on_rent_today')) ? number_format((int) data_get($report, 'kotina_sales.cart_out_on_rent_today')) : 'Unavailable' }}</strong></td>
+                            </tr></table>
+                        </td></tr></table>
+                    </td>
+                @endif
+                @if($hasShopifySales)
+                    <td class="sales-tile-cell" style="width:50%;vertical-align:top;padding:0 4px 8px">
+                        <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;background:#effaf3;border:1px solid #c8ead3;border-radius:9px"><tr><td style="padding:13px">
+                            <h3 style="font-size:15px;margin:0 0 10px;color:#175b35">Shopify Sales Performance</h3>
+                            <table role="presentation" style="width:100%;border-collapse:collapse;font-size:12px;color:#35465e"><tr>
+                                <td style="padding:5px 6px 5px 0">Total Orders<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ number_format($shopifyTotalOrders) }}</strong></td>
+                                <td style="padding:5px 6px">Total Sales Amount<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric($shopifySalesTotal) ? (data_get($report, 'shopify_sales.currency') ?: '').' '.number_format((float) $shopifySalesTotal, 2) : 'Unavailable' }}</strong></td>
+                                <td style="padding:5px 0 5px 6px">Average Order Value<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ $shopifyTotalOrders > 0 && is_numeric($shopifySalesTotal) ? (data_get($report, 'shopify_sales.currency') ?: '').' '.number_format((float) $shopifySalesTotal / $shopifyTotalOrders, 2) : 'Unavailable' }}</strong></td>
+                            </tr></table>
+                        </td></tr></table>
+                    </td>
+                @endif
+            </tr></table>
+        @endif
         @php($hiddenColumnKeys = ['yesterday_unique_views', 'seven_day_unique_views', 'yesterday_likes', 'seven_day_likes', 'yesterday_shares', 'seven_day_shares', 'yesterday_saves', 'seven_day_saves'])
         @php($visibleColumnCount = count($report['columns']) - count($hiddenColumnKeys))
         @foreach($report['table_groups'] as $tableGroup)
@@ -15,7 +61,7 @@
                 <div style="overflow-x:auto;border:1px solid #dce4f0;border-radius:8px;margin-bottom:12px">
                     <table style="border-collapse:collapse;width:100%;min-width:900px;font-size:12px">
                         <thead><tr>@foreach($report['columns'] as $index => $column)@if(!in_array($report['column_keys'][$index], $hiddenColumnKeys, true))<th style="background:#edf3fb;text-align:left;padding:9px;border-bottom:1px solid #dce4f0;white-space:nowrap">{{ $column }}</th>@endif @endforeach</tr></thead>
-                        <tbody>@foreach($tableGroup['rows'] as $row)<tr>@foreach($report['column_keys'] as $key)@if(!in_array($key, $hiddenColumnKeys, true))<td style="padding:9px;border-bottom:1px solid #edf1f7;white-space:nowrap;{{ $key === 'yesterday_net_change' && is_numeric($row[$key] ?? null) ? 'color:'.($row[$key] >= 0 ? '#15803d' : '#b42318').';font-weight:bold;' : '' }}">@php($value=$row[$key]??null){{ is_array($value) ? (count($value) ? collect($value)->map(fn($count,$type)=>$type.': '.$count)->join(', ') : '0') : (\App\Support\ReportMetric::isNumericField($key) ? \App\Support\ReportMetric::display($value) : ($value ?? '')) }}</td>@endif @endforeach</tr>@endforeach</tbody>
+                        <tbody>@foreach($tableGroup['rows'] as $row)<tr>@foreach($report['column_keys'] as $key)@if(!in_array($key, $hiddenColumnKeys, true))<td style="padding:9px;border-bottom:1px solid #edf1f7;white-space:nowrap;{{ $key === 'yesterday_net_change' && is_numeric($row[$key] ?? null) ? 'color:'.($row[$key] >= 0 ? '#15803d' : '#b42318').';font-weight:bold;' : '' }}">@php($value=$row[$key]??null){{ $key === 'following' && !is_numeric($value) ? 'Unavailable' : (is_array($value) ? (count($value) ? collect($value)->map(fn($count,$type)=>$type.': '.$count)->join(', ') : '0') : (\App\Support\ReportMetric::isNumericField($key) ? \App\Support\ReportMetric::display($value) : ($value ?? ''))) }}</td>@endif @endforeach</tr>@endforeach</tbody>
                     </table>
                 </div>
                 @endif
@@ -54,10 +100,10 @@
                         @endif
                     </div>
                 @endif
-                @if($tableGroup['brand'] === 'Tourist Point' && ($report['shopify_sales']['total_orders'] ?? 0) > 0)
+                @if($tableGroup['brand'] === 'Tourist Point' && $hasShopifySales)
                     @include('mail.partials.shopify-sales-performance', ['shopify' => $report['shopify_sales']])
                 @endif
-                @if($tableGroup['brand'] === 'Wheels Belize' && isset($report['kotina_sales']))
+                @if($tableGroup['brand'] === 'Wheels Belize' && $hasKotinaSales)
                     @include('mail.partials.kotina-sales-performance', ['sales' => $report['kotina_sales']])
                 @endif
             @endif

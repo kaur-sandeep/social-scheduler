@@ -30,7 +30,7 @@ class SendDailySocialSummary extends Command
     protected $description = 'Email one consolidated daily Facebook, Instagram, and TikTok performance report';
 
     private const COLUMNS = [
-        'Account Name', 'Account Type', 'Total Followers',
+        'Account Name', 'Account Type', 'Total Followers', 'Total Followings',
         'Yesterday Follows',
         'Yesterday Published Posts', 'Last 7 Days Published Posts',
         'Yesterday Views', 'Last 7 Days Views',
@@ -42,7 +42,7 @@ class SendDailySocialSummary extends Command
     ];
 
     private const COLUMN_KEYS = [
-        'account_name', 'account_type', 'followers', 'yesterday_follows',
+        'account_name', 'account_type', 'followers', 'following', 'yesterday_follows',
         'yesterday_posts', 'seven_day_posts',
         'yesterday_views', 'seven_day_views', 'yesterday_unique_views', 'seven_day_unique_views',
         'yesterday_likes', 'seven_day_likes', 'yesterday_comments', 'seven_day_comments',
@@ -494,7 +494,7 @@ class SendDailySocialSummary extends Command
         $sumMedia = fn (string $name) => $media->isNotEmpty() && $media->contains(fn ($item) => ! is_numeric(data_get($item, 'metrics.'.$name)))
             ? null : ($media->isEmpty() && ! empty($previousData['media_unavailable']) ? null : $media->sum(fn ($item) => (float) data_get($item, 'metrics.'.$name, 0)));
         $previous = [
-            'followers' => null, // No historical follower snapshots are stored.
+            'followers' => null, 'following' => null, // No historical follower snapshots are stored.
             'follows' => $platform === 'facebook' ? $this->sumMetric($insights->get('page_daily_follows'), $since, $until, $timezone) : null,
             'unfollows' => $platform === 'facebook' ? $this->sumMetric($insights->get('page_daily_unfollows'), $since, $until, $timezone) : null,
             'net_growth' => null,
@@ -628,7 +628,7 @@ class SendDailySocialSummary extends Command
             'account_type' => $platform === 'tiktok' ? 'TikTok' : ucfirst($platform),
             'account_name' => $accountName,
             'metric_availability' => 'Unavailable',
-            'followers' => null, 'yesterday_net_change' => null, 'yesterday_follows' => null, 'yesterday_unfollows' => null,
+            'followers' => null, 'following' => null, 'yesterday_net_change' => null, 'yesterday_follows' => null, 'yesterday_unfollows' => null,
             'total_posts' => null, 'yesterday_posts' => null, 'seven_day_posts' => null,
             'seven_day_views' => null, 'yesterday_views' => null, 'seven_day_unique_views' => null, 'yesterday_unique_views' => null,
             'seven_day_likes' => null, 'yesterday_likes' => null, 'seven_day_comments' => null, 'yesterday_comments' => null,
@@ -642,6 +642,8 @@ class SendDailySocialSummary extends Command
         $row['account_name'] = data_get($data, 'account.display_name') ?: $row['account_name'];
         $followers = data_get($data, 'account.followers_count');
         $row['followers'] = is_numeric($followers) ? ReportMetric::value($followers) : null;
+        $following = data_get($data, 'account.following_count');
+        $row['following'] = is_numeric($following) ? ReportMetric::value($following) : null;
         $media = collect($data['media'] ?? []);
         $dayMedia = $media->filter(fn ($item) => $this->publishedDate($item, $timezone) === $day);
         $periodMedia = $media->filter(function ($item) use ($since, $until, $timezone) {
@@ -675,6 +677,8 @@ class SendDailySocialSummary extends Command
     {
         $followers = data_get($data, 'account.followers_count') ?? data_get($data, 'account.fan_count');
         $row['followers'] = is_numeric($followers) ? ReportMetric::value($followers) : null;
+        $following = $platform === 'instagram' ? (data_get($data, 'account.following_count') ?? data_get($data, 'account.follows_count')) : null;
+        $row['following'] = is_numeric($following) ? ReportMetric::value($following) : null;
         $metricMap = collect($data['insights'] ?? [])->keyBy('name');
         $follows = $this->dailyMetric($metricMap->get('page_daily_follows'), $day, $timezone);
         $unfollows = $this->dailyMetric($metricMap->get('page_daily_unfollows'), $day, $timezone);

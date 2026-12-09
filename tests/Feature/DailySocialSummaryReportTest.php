@@ -258,12 +258,12 @@ class DailySocialSummaryReportTest extends TestCase
         $this->app->instance(MetaAnalyticsService::class, $analytics);
         $instagram = Mockery::mock(InstagramLoginService::class);
         $instagram->shouldReceive('dashboardForDailyReport')->times(3)->withArgs(fn ($candidate) => $candidate->is($page))->andReturn([
-            'account' => ['followers_count' => 625, 'media_count' => 14],
+            'account' => ['followers_count' => 625, 'following_count' => 82, 'media_count' => 14],
             'insights' => [['name' => 'views', 'values' => [['value' => 89, 'end_time' => '2026-11-04T00:00:00+0000']]]],
             'media' => [['id' => 'media-bollies', 'published_at' => '2026-11-04T11:00:00+0530', 'metrics' => ['likes' => 21, 'comments' => 3, 'saved' => 2, 'shares' => 1]]],
             'insights_unavailable' => [],
         ], [
-            'account' => ['followers_count' => 625, 'media_count' => 14],
+            'account' => ['followers_count' => 625, 'following_count' => 82, 'media_count' => 14],
             'insights' => [['name' => 'views', 'values' => [['value' => 89, 'end_time' => '2026-11-04T00:00:00+0000']]]],
             'media' => [], 'insights_unavailable' => [],
         ]);
@@ -276,6 +276,7 @@ class DailySocialSummaryReportTest extends TestCase
             $this->assertNotNull($row);
             $this->assertSame('Available', $row['metric_availability']);
             $this->assertSame(625, $row['followers']);
+            $this->assertSame(82, $row['following']);
             $this->assertSame(89.0, $row['seven_day_views']);
             $this->assertSame(1, $row['yesterday_posts']);
             $this->assertSame(21.0, $row['yesterday_likes']);

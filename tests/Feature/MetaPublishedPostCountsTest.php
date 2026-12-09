@@ -16,6 +16,30 @@ class MetaPublishedPostCountsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_facebook_daily_report_reads_following_pages_count_from_likes_summary(): void
+    {
+        config(['facebook.graph_version' => 'v23.0']);
+        Http::fake(function (Request $request) {
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            if (str_ends_with($path, '/likes')) return Http::response(['data' => [], 'summary' => ['total_count' => 7]], 200);
+            if (($query['fields'] ?? null) === 'id,name,fan_count') return Http::response(['id' => 'facebook-page-id', 'name' => 'Test Page', 'fan_count' => 100], 200);
+            if (($query['fields'] ?? null) === 'followers_count') return Http::response(['followers_count' => 100], 200);
+            return Http::response(['data' => []], 200);
+        });
+
+        $page = $this->makePage('facebook-page-id');
+        $data = app(MetaAnalyticsService::class)->dashboardForDailyReport($page, 'facebook', '2026-10-27', '2026-11-02');
+
+        $this->assertSame(7, data_get($data, 'account.following_count'));
+        Http::assertSent(function (Request $request): bool {
+            if (! str_ends_with((string) parse_url($request->url(), PHP_URL_PATH), '/facebook-page-id/likes')) return false;
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+            return ($query['summary'] ?? null) === 'true' && (int) ($query['limit'] ?? -1) === 0;
+        });
+    }
+
     public function test_facebook_counts_use_graph_summary_for_total_and_date_windows(): void
     {
         config(['facebook.graph_version' => 'v23.0']);

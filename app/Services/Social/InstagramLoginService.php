@@ -65,7 +65,7 @@ class InstagramLoginService
 
         $token = $long->json('access_token');
         $profile = $this->request('/me', [
-            'fields' => 'user_id,username,account_type,media_count,followers_count,profile_picture_url',
+            'fields' => 'user_id,username,account_type,media_count,followers_count,follows_count,profile_picture_url',
             'access_token' => $token,
         ]);
         $instagramId = (string) ($profile['user_id'] ?? $profile['id'] ?? '');
@@ -117,7 +117,7 @@ class InstagramLoginService
 
         $token = $this->freshToken($page);
         $profileQuery = [
-            'fields' => 'user_id,username,account_type,media_count,followers_count,profile_picture_url',
+            'fields' => 'user_id,username,account_type,media_count,followers_count,follows_count,profile_picture_url',
             'access_token' => $token,
         ];
         // Instagram Login tokens are scoped to this Instagram user. Use the
@@ -241,7 +241,7 @@ class InstagramLoginService
         }
 
         $page->update(['last_synced_at' => now(), 'page_name' => $profile['username'] ?? $page->page_name, 'profile_image' => $profile['profile_picture_url'] ?? $page->profile_image]);
-        return ['account' => ['followers_count' => $profile['followers_count'] ?? null, 'media_count' => $profile['media_count'] ?? null], 'insights' => $insights, 'media' => $mediaRows, 'media_unavailable' => $mediaUnavailable, 'media_insights_unavailable' => $mediaInsightsUnavailable, 'insights_unavailable' => $unavailable];
+        return ['account' => ['followers_count' => $profile['followers_count'] ?? null, 'following_count' => $profile['follows_count'] ?? null, 'media_count' => $profile['media_count'] ?? null], 'insights' => $insights, 'media' => $mediaRows, 'media_unavailable' => $mediaUnavailable, 'media_insights_unavailable' => $mediaInsightsUnavailable, 'insights_unavailable' => $unavailable];
     }
 
     public function dashboard(SocialPage $page, string $since, string $until): array
