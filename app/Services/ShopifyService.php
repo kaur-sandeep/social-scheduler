@@ -91,7 +91,7 @@ query DailyOrders($cursor: String, $query: String!) {
   orders(first: 100, after: $cursor, query: $query, sortKey: CREATED_AT) {
     pageInfo { hasNextPage endCursor }
     nodes {
-      id name createdAt currencyCode displayFinancialStatus displayFulfillmentStatus
+      id name createdAt currencyCode displayFinancialStatus displayFulfillmentStatus paymentGatewayNames
       totalPriceSet { shopMoney { amount currencyCode } } subtotalPriceSet { shopMoney { amount currencyCode } }
       totalDiscountsSet { shopMoney { amount currencyCode } } totalRefundedSet { shopMoney { amount currencyCode } }
       lineItems(first: 100) { nodes { title variantTitle quantity discountedTotalSet { shopMoney { amount currencyCode } } originalTotalSet { shopMoney { amount currencyCode } } } }

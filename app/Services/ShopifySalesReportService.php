@@ -29,7 +29,8 @@ class ShopifySalesReportService
             foreach (data_get($order, 'lineItems.nodes', []) as $item) {
                 $details[] = ['order' => $order['name'] ?? '', 'product' => $item['title'] ?? '', 'variant' => $item['variantTitle'] ?? '', 'quantity' => $item['quantity'] ?? null,
                     'sales' => data_get($item, 'discountedTotalSet.shopMoney.amount'), 'currency' => data_get($item, 'discountedTotalSet.shopMoney.currencyCode') ?: $currency,
-                    'fulfillment_status' => $order['displayFulfillmentStatus'] ?? 'UNFULFILLED'];
+                    'fulfillment_status' => $order['displayFulfillmentStatus'] ?? 'UNFULFILLED',
+                    'payment_method' => implode(', ', $order['paymentGatewayNames'] ?? []) ?: 'Not provided'];
             }
         }
         foreach ($available as $key => $isAvailable) if (! $isAvailable) $sum[$key] = null;

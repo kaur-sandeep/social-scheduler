@@ -13,7 +13,7 @@ class ShopifySalesReportTest extends TestCase
         config(['services.shopify.store_domain' => 'example.myshopify.com', 'services.shopify.client_id' => 'client', 'services.shopify.client_secret' => 'secret', 'services.shopify.enabled' => true,
             'social_reports.timezone' => 'America/Belize']);
         Http::fake([ '*access_token' => Http::response(['access_token' => 'generated-token', 'expires_in' => 3600], 200), '*graphql.json' => Http::response(['data' => ['orders' => ['pageInfo' => ['hasNextPage' => false], 'nodes' => [[
-            'name' => '#1001', 'currencyCode' => 'USD', 'displayFulfillmentStatus' => 'PARTIALLY_FULFILLED',
+            'name' => '#1001', 'currencyCode' => 'USD', 'displayFulfillmentStatus' => 'PARTIALLY_FULFILLED', 'paymentGatewayNames' => ['Cash on Delivery (COD)'],
             'totalPriceSet' => ['shopMoney' => ['amount' => '90.00']], 'subtotalPriceSet' => ['shopMoney' => ['amount' => '100.00']],
             'totalDiscountsSet' => ['shopMoney' => ['amount' => '10.00']], 'totalRefundedSet' => ['shopMoney' => ['amount' => '5.00']],
             'lineItems' => ['nodes' => [['title' => 'Hat', 'variantTitle' => 'Blue', 'quantity' => 1, 'discountedTotalSet' => ['shopMoney' => ['amount' => '40.00', 'currencyCode' => 'USD']]], ['title' => 'Shirt', 'variantTitle' => 'Large', 'quantity' => 2, 'discountedTotalSet' => ['shopMoney' => ['amount' => '50.00', 'currencyCode' => 'USD']]]]],
@@ -25,6 +25,7 @@ class ShopifySalesReportTest extends TestCase
         $this->assertSame(10.0, $report['discounts']);
         $this->assertSame(5.0, $report['refunds']);
         $this->assertCount(2, $report['details']);
+        $this->assertSame('Cash on Delivery (COD)', $report['details'][0]['payment_method']);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'graphql.json') && str_contains($request->data()['variables']['query'], '2026-12-08T06:00:00Z'));
     }
 

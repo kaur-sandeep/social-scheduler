@@ -57,6 +57,8 @@ class KotinaSalesReportService
                 'cart_number' => $booking['CartNumber'] ?? '',
                 'booking_status' => $booking['BookingStatus'] ?? $booking['Status'] ?? '',
                 'payment_status' => $booking['PaymentStatus'] ?? '',
+                'pickup_date_time' => trim(implode(' ', array_filter([$booking['Arrives'] ?? null, $booking['PickupTime'] ?? null]))),
+                'return_date_time' => trim(implode(' ', array_filter([$booking['Departure'] ?? null, $booking['ReturnTime'] ?? null]))),
                 'base_price' => $booking['basePrice'] ?? null,
                 'tax_amount' => $booking['taxAmount'] ?? null,
                 'insurance' => $booking['Insurance'] ?? null,

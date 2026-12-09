@@ -39,7 +39,7 @@
                                 <div style="overflow-x:auto;border:1px solid #e1e7f0;border-radius:7px;background:#fff;margin-bottom:12px">
                                     <table style="border-collapse:collapse;width:100%;min-width:600px;font-size:12px">
                                         <thead><tr><th style="background:#f5f7fb;text-align:left;padding:8px;border-bottom:1px solid #e1e7f0">URL / Campaign</th>@foreach($urlTraffic['periods'] as $period => $label)<th style="background:#f5f7fb;text-align:right;padding:8px;border-bottom:1px solid #e1e7f0">{{ $label }}</th>@endforeach</tr></thead>
-                                        <tbody>@foreach($urlTraffic['entries'] as $entry)<tr><td style="padding:8px;border-bottom:1px solid #edf1f7"><strong>{{ $entry['name'] }}</strong><br><a href="{{ $entry['url'] }}" style="color:#1769aa;overflow-wrap:anywhere">{{ $entry['url'] }}</a></td>@foreach($urlTraffic['periods'] as $period => $label)<td style="padding:8px;text-align:right;border-bottom:1px solid #edf1f7">{{ isset($entry['errors'][$period]) ? 'Unavailable' : number_format($entry['sessions'][$period] ?? 0) }}</td>@endforeach</tr>@endforeach</tbody>
+                                        <tbody>@foreach($urlTraffic['entries'] as $entry)<tr><td style="padding:8px;border-bottom:1px solid #edf1f7"><strong>{{ $entry['name'] }}</strong></td>@foreach($urlTraffic['periods'] as $period => $label)<td style="padding:8px;text-align:right;border-bottom:1px solid #edf1f7">{{ isset($entry['errors'][$period]) ? 'Unavailable' : number_format($entry['sessions'][$period] ?? 0) }}</td>@endforeach</tr>@endforeach</tbody>
                                     </table>
                                 </div>
                             @endif
