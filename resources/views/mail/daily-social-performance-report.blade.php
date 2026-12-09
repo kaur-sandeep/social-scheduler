@@ -13,8 +13,8 @@
                 ->values();
             $shopifyOrders = collect(data_get($report, 'shopify_sales.orders', []));
             $hasKotinaSales = $kotinaBookings->isNotEmpty();
-            $hasShopifySales = $shopifyOrders->isNotEmpty();
-            $salesTileCount = (int) $hasKotinaSales + (int) $hasShopifySales;
+            $showShopifyTile = true;
+            $salesTileCount = (int) $hasKotinaSales + (int) $showShopifyTile;
             $kotinaSalesTotal = data_get($report, 'kotina_sales.total_sales');
             $kotinaBookingTotal = is_numeric(data_get($report, 'kotina_sales.total_bookings'))
                 ? (int) data_get($report, 'kotina_sales.total_bookings')
@@ -31,20 +31,20 @@
                             <h3 style="font-size:15px;margin:0 0 10px;color:#173b63">Wheels Belize Sales</h3>
                             <table role="presentation" style="width:100%;border-collapse:collapse;font-size:12px;color:#35465e"><tr>
                                 <td style="padding:5px 6px 5px 0">Total Bookings<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ number_format($kotinaBookingTotal) }}</strong></td>
-                                <td style="padding:5px 6px">Total Sales Amount (USD)<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric($kotinaSalesTotal) ? '$'.number_format((float) $kotinaSalesTotal, 2) : 'Unavailable' }}</strong></td>
+                                <td style="padding:5px 6px">Total Sales Amount ($)<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric($kotinaSalesTotal) ? '$'.number_format((float) $kotinaSalesTotal, 2) : 'Unavailable' }}</strong></td>
                                 <td style="padding:5px 0 5px 6px">Carts Out on Rent Today<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric(data_get($report, 'kotina_sales.cart_out_on_rent_today')) ? number_format((int) data_get($report, 'kotina_sales.cart_out_on_rent_today')) : 'Unavailable' }}</strong></td>
                             </tr></table>
                         </td></tr></table>
                     </td>
                 @endif
-                @if($hasShopifySales)
+                @if($showShopifyTile)
                     <td class="sales-tile-cell" style="width:50%;vertical-align:top;padding:0 4px 8px">
                         <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;background:#effaf3;border:1px solid #c8ead3;border-radius:9px"><tr><td style="padding:13px">
-                            <h3 style="font-size:15px;margin:0 0 10px;color:#175b35">Shopify Sales Performance</h3>
+                            <h3 style="font-size:15px;margin:0 0 10px;color:#175b35">The Tourist Point Sales</h3>
                             <table role="presentation" style="width:100%;border-collapse:collapse;font-size:12px;color:#35465e"><tr>
                                 <td style="padding:5px 6px 5px 0">Total Orders<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ number_format($shopifyTotalOrders) }}</strong></td>
-                                <td style="padding:5px 6px">Total Sales Amount<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric($shopifySalesTotal) ? (data_get($report, 'shopify_sales.currency') ?: '').' '.number_format((float) $shopifySalesTotal, 2) : 'Unavailable' }}</strong></td>
-                                <td style="padding:5px 0 5px 6px">Average Order Value<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ $shopifyTotalOrders > 0 && is_numeric($shopifySalesTotal) ? (data_get($report, 'shopify_sales.currency') ?: '').' '.number_format((float) $shopifySalesTotal / $shopifyTotalOrders, 2) : 'Unavailable' }}</strong></td>
+                                <td style="padding:5px 6px">Total Sales Amount ($)<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric($shopifySalesTotal) ? '$'.number_format((float) $shopifySalesTotal, 2) : '$0.00' }}</strong></td>
+                                <td style="padding:5px 0 5px 6px">Average Order Value<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ '$'.number_format($shopifyTotalOrders > 0 && is_numeric($shopifySalesTotal) ? (float) $shopifySalesTotal / $shopifyTotalOrders : 0, 2) }}</strong></td>
                             </tr></table>
                         </td></tr></table>
                     </td>
@@ -100,14 +100,12 @@
                         @endif
                     </div>
                 @endif
-                @if($tableGroup['brand'] === 'Tourist Point' && $hasShopifySales)
-                    @include('mail.partials.shopify-sales-performance', ['shopify' => $report['shopify_sales']])
-                @endif
                 @if($tableGroup['brand'] === 'Wheels Belize' && $hasKotinaSales)
                     @include('mail.partials.kotina-sales-performance', ['sales' => $report['kotina_sales']])
                 @endif
             @endif
         @endforeach
+        @include('mail.partials.shopify-sales-performance', ['shopify' => $report['shopify_sales'] ?? []])
         <h2 style="font-size:18px;margin:24px 0 8px">Online Review Performance</h2>
         @php($reviewTrackings = $report['online_review_performance'] ?? collect())
         @if($reviewTrackings->isEmpty())

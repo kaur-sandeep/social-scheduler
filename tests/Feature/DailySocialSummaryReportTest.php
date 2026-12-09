@@ -203,8 +203,11 @@ class DailySocialSummaryReportTest extends TestCase
                 'Tourist Point|Facebook', 'Tourist Point|Instagram',
             ], collect($mail->report['rows'])->map(fn ($row) => $row['account_name'].'|'.$row['account_type'])->all());
             $rendered = $mail->render();
-            $this->assertLessThan(strpos($rendered, 'Wheels Belize'), strpos($rendered, 'Belize On Top'));
-            $this->assertLessThan(strpos($rendered, 'Tourist Point'), strpos($rendered, 'Wheels Belize'));
+            $belizeHeading = strpos($rendered, 'margin:18px 0 6px">Belize On Top');
+            $wheelsHeading = strpos($rendered, 'margin:18px 0 6px">Wheels Belize');
+            $touristHeading = strpos($rendered, 'margin:18px 0 6px">Tourist Point');
+            $this->assertLessThan($wheelsHeading, $belizeHeading);
+            $this->assertLessThan($touristHeading, $wheelsHeading);
             return true;
         });
     }

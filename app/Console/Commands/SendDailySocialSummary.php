@@ -295,7 +295,14 @@ class SendDailySocialSummary extends Command
         $pages = SocialPage::query()->with(['account.project'])
             ->whereIn('provider', ['facebook', 'instagram', 'tiktok'])->where('status', 'active')
             ->whereHas('account', fn ($query) => $query->where('status', 'active')->whereHas('project'))
-            ->get();
+            ->orderBy('id')
+            ->get()
+            // The same TikTok profile can have duplicate SocialPage records
+            // linked to separate SocialAccount records. Report it once.
+            ->unique(fn (SocialPage $page) => $page->provider === 'tiktok'
+                ? $page->provider.'|'.$page->page_id
+                : $page->provider.'|'.$page->page_id.'|'.$page->social_account_id)
+            ->values();
 
         foreach ($pages as $page) {
             if ($page->provider === 'tiktok') {
@@ -458,8 +465,13 @@ class SendDailySocialSummary extends Command
 
     private function brandForRow(array $row): string
     {
+        $brandNames = ['Belize On Top' => 'belizeontop', 'Wheels Belize' => 'wheelsbelize', 'Tourist Point' => 'touristpoint'];
+        $projectIdentity = strtolower(preg_replace('/[^a-z0-9]/i', '', $row['project'] ?? ''));
+        foreach ($brandNames as $brand => $needle) {
+            if (str_contains($projectIdentity, $needle)) return $brand;
+        }
         $identity = strtolower(preg_replace('/[^a-z0-9]/i', '', $row['account_name'] ?? ''));
-        foreach (['Belize On Top' => 'belizeontop', 'Wheels Belize' => 'wheelsbelize', 'Tourist Point' => 'touristpoint'] as $brand => $needle) {
+        foreach ($brandNames as $brand => $needle) {
             if (str_contains($identity, $needle)) return $brand;
         }
         return $row['project'] ?? 'Other accounts';
