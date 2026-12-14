@@ -8,11 +8,11 @@ class ShopifySalesReportService
 {
     public function __construct(private ShopifyService $shopify) {}
 
-    public function getDailySalesReport(string $date): array
+    public function getDailySalesReport(string $date, int $days = 1): array
     {
         $timezone = config('services.shopify.timezone', 'America/Belize');
-        $start = Carbon::parse($date, $timezone)->startOfDay();
-        $end = $start->copy()->addDay();
+        $end = Carbon::parse($date, $timezone)->startOfDay()->addDay();
+        $start = $end->copy()->subDays(max(1, $days));
         $orders = $this->shopify->orders($start->copy()->utc()->format('Y-m-d\\TH:i:s\\Z'), $end->copy()->utc()->format('Y-m-d\\TH:i:s\\Z'));
         $currency = null;
         $sum = ['gross_sales' => 0.0, 'discounts' => 0.0, 'refunds' => 0.0, 'total_sales' => 0.0];

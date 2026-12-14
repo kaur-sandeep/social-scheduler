@@ -11,6 +11,7 @@ use App\Models\SocialAccount;
 use App\Models\SocialPage;
 use App\Models\User;
 use App\Services\AnalyticsReportSummaryService;
+use App\Services\ShopifySalesReportService;
 use App\Services\Social\MetaAnalyticsService;
 use App\Services\Social\InstagramLoginService;
 use Illuminate\Contracts\Cache\Lock as CacheLock;
@@ -40,6 +41,11 @@ class DailySocialSummaryReportTest extends TestCase
     {
         Mail::fake();
         config(['social_reports.enabled' => true, 'social_reports.recipients' => ['manager@example.com'], 'social_reports.timezone' => 'Asia/Kolkata']);
+        config(['services.shopify.enabled' => true, 'services.shopify.timezone' => 'America/Belize']);
+        $shopify = Mockery::mock(ShopifySalesReportService::class);
+        $shopify->shouldReceive('getDailySalesReport')->once()->with('2026-11-02', 1)->andReturn(['orders' => [], 'total_orders' => 0, 'total_sales' => 0]);
+        $shopify->shouldReceive('getDailySalesReport')->once()->with('2026-11-02', 7)->andReturn(['orders' => [], 'total_orders' => 0, 'total_sales' => 0]);
+        $this->app->instance(ShopifySalesReportService::class, $shopify);
 
         $user = User::factory()->create();
         $project = Project::create(['user_id' => $user->id, 'name' => 'Sample Project']);

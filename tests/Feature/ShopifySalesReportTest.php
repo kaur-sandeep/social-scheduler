@@ -35,6 +35,48 @@ class ShopifySalesReportTest extends TestCase
         Http::fake(['*access_token' => Http::response(['access_token' => 'generated-token', 'expires_in' => 3600], 200), '*graphql.json' => Http::response(['data' => ['orders' => ['pageInfo' => ['hasNextPage' => false], 'nodes' => []]]], 200)]);
         $report = app(ShopifySalesReportService::class)->getDailySalesReport('2026-12-08');
         $this->assertSame(0, $report['total_orders']);
+        $this->assertSame(0.0, $report['total_sales']);
         $this->assertSame([], $report['details']);
+    }
+
+    public function test_custom_day_ranges_use_selected_date_boundaries_in_utc(): void
+    {
+        config(['services.shopify.timezone' => 'America/Belize', 'services.shopify.enabled' => true, 'services.shopify.store_domain' => 'example.myshopify.com', 'services.shopify.client_id' => 'client', 'services.shopify.client_secret' => 'secret']);
+        Http::fake(['*access_token' => Http::response(['access_token' => 'generated-token', 'expires_in' => 3600], 200), '*graphql.json' => Http::response(['data' => ['orders' => ['pageInfo' => ['hasNextPage' => false], 'nodes' => []]]], 200)]);
+        $service = app(ShopifySalesReportService::class);
+
+        $service->getDailySalesReport('2026-12-10');
+        $service->getDailySalesReport('2026-12-10', 7);
+        $service->getDailySalesReport('2026-12-10', 30);
+
+        $queries = Http::recorded()->filter(fn ($request) => str_contains($request[0]->url(), 'graphql.json'))->map(fn ($request) => $request[0]->data()['variables']['query'])->values()->all();
+        $this->assertStringContainsString('created_at:>=2026-12-10T06:00:00Z created_at:<2026-12-11T06:00:00Z', $queries[0]);
+        $this->assertStringContainsString('created_at:>=2026-12-04T06:00:00Z created_at:<2026-12-11T06:00:00Z', $queries[1]);
+        $this->assertStringContainsString('created_at:>=2026-11-11T06:00:00Z created_at:<2026-12-11T06:00:00Z', $queries[2]);
+    }
+
+    public function test_shopify_pagination_collects_orders_from_every_page(): void
+    {
+        config(['services.shopify.enabled' => true, 'services.shopify.store_domain' => 'example.myshopify.com', 'services.shopify.client_id' => 'client', 'services.shopify.client_secret' => 'secret']);
+        $order = fn (string $name, string $amount) => [
+            'name' => $name, 'currencyCode' => 'USD',
+            'totalPriceSet' => ['shopMoney' => ['amount' => $amount]],
+            'subtotalPriceSet' => ['shopMoney' => ['amount' => $amount]],
+            'totalDiscountsSet' => ['shopMoney' => ['amount' => '0']],
+            'totalRefundedSet' => ['shopMoney' => ['amount' => '0']],
+        ];
+        Http::fake([
+            '*access_token' => Http::response(['access_token' => 'generated-token', 'expires_in' => 3600], 200),
+            '*graphql.json' => Http::sequence()
+                ->push(['data' => ['orders' => ['pageInfo' => ['hasNextPage' => true, 'endCursor' => 'cursor-1'], 'nodes' => [$order('#1', '10')]]]])
+                ->push(['data' => ['orders' => ['pageInfo' => ['hasNextPage' => false], 'nodes' => [$order('#2', '20')]]]]),
+        ]);
+
+        $report = app(ShopifySalesReportService::class)->getDailySalesReport('2026-12-08');
+        $this->assertSame(2, $report['total_orders']);
+        $this->assertSame(30.0, $report['total_sales']);
+        $graphqlRequests = Http::recorded()->filter(fn ($request) => str_contains($request[0]->url(), 'graphql.json'));
+        $this->assertCount(2, $graphqlRequests);
+        $this->assertSame('cursor-1', $graphqlRequests->last()[0]->data()['variables']['cursor']);
     }
 }

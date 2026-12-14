@@ -5,7 +5,7 @@
         $shopifyTotalOrders = (int) data_get($shopify, 'total_orders', 0);
     @endphp
     <h3 style="font-size:15px;margin:8px 0">The Tourist Point - San Pedro</h3>
-    <p style="margin:0 0 12px;color:#35465e;font-size:12px">Total Sales: {{ $shopifyCurrency }} {{ number_format((float) data_get($shopify, 'total_sales', 0), 2) }} &nbsp;|&nbsp; Total Orders: {{ $shopifyTotalOrders }}
+    <p style="margin:0 0 12px;color:#35465e;font-size:12px">Total Sales: {{ is_numeric(data_get($shopify, 'total_sales')) ? $shopifyCurrency.' '.number_format((float) data_get($shopify, 'total_sales'), 2) : 'Unavailable' }} &nbsp;|&nbsp; Total Orders: {{ $shopifyTotalOrders }}
         @foreach(['gross_sales' => 'Gross Sales', 'discounts' => 'Discounts', 'refunds' => 'Refunds', 'net_sales' => 'Net Sales'] as $key => $label)
             @if(is_numeric(data_get($shopify, $key))) &nbsp;|&nbsp; {{ $label }}: {{ $shopifyCurrency }} {{ number_format((float) data_get($shopify, $key), 2) }} @endif
         @endforeach

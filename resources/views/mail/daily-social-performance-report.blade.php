@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Daily Social Media Performance Report</title>
-    <style>@media only screen and (max-width:600px){.sales-tile-cell{display:block!important;width:100%!important;padding:0 0 10px!important}.sales-tiles{width:100%!important}}</style>
+    <style>@media only screen and (max-width:600px){.sales-tile-cell{display:block!important;width:100%!important;padding:0 0 10px!important}.sales-tiles{width:100%!important}.shopify-period-cell{display:block!important;width:100%!important;padding:0 0 8px!important}}</style>
 </head>
 <body style="margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#17243a">
 <div style="width:100%;margin:0;padding:0">
@@ -13,39 +13,60 @@
                 ->values();
             $shopifyOrders = collect(data_get($report, 'shopify_sales.orders', []));
             $hasKotinaSales = $kotinaBookings->isNotEmpty();
-            $showShopifyTile = true;
-            $salesTileCount = (int) $hasKotinaSales + (int) $showShopifyTile;
             $kotinaSalesTotal = data_get($report, 'kotina_sales.total_sales');
             $kotinaBookingTotal = is_numeric(data_get($report, 'kotina_sales.total_bookings'))
                 ? (int) data_get($report, 'kotina_sales.total_bookings')
                 : $kotinaBookings->count();
             $shopifyTotalOrders = $shopifyOrders->count();
             $shopifySalesTotal = data_get($report, 'shopify_sales.total_sales');
+            $showShopifyTile = $shopifyOrders->isNotEmpty() || is_numeric($shopifySalesTotal) || is_numeric(data_get($report, 'shopify_sales.total_orders'));
+            $salesTileCount = (int) $hasKotinaSales + (int) $showShopifyTile;
+            $shopifySevenDayOrders = (int) data_get($report, 'shopify_sales_7_days.total_orders', count(data_get($report, 'shopify_sales_7_days.orders', [])));
+            $shopifySevenDaySales = data_get($report, 'shopify_sales_7_days.total_sales');
         @endphp
         @if($salesTileCount > 0)
             <h2 style="font-size:18px;margin:0 0 8px;color:#172b4d">Sales Overview</h2>
             <table role="presentation" class="sales-tiles" style="border-collapse:separate;border-spacing:8px 0;width:calc(100% + 16px);margin:0 0 18px  -8px;table-layout:fixed"><tr>
                 @if($hasKotinaSales)
-                    <td class="sales-tile-cell" style="width:50%;vertical-align:top;padding:0 4px 8px">
-                        <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;background:#eff7ff;border:1px solid #c8def5;border-radius:9px"><tr><td style="padding:13px">
+                    <td class="sales-tile-cell" style="width:{{ $showShopifyTile ? '35%' : '100%' }};vertical-align:top;padding:0 4px 8px">
+                        <table role="presentation" height="100%" style="width:100%;height:100%;border-collapse:separate;border-spacing:0;background:#eff7ff;border:1px solid #c8def5;border-radius:9px"><tr><td height="100%" style="height:100%;padding:13px">
                             <h3 style="font-size:15px;margin:0 0 10px;color:#173b63">Wheels Belize Sales</h3>
-                            <table role="presentation" style="width:100%;border-collapse:collapse;font-size:12px;color:#35465e"><tr>
-                                <td style="padding:5px 6px 5px 0">Total Bookings<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ number_format($kotinaBookingTotal) }}</strong></td>
-                                <td style="padding:5px 6px">Total Sales Amount ($)<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric($kotinaSalesTotal) ? '$'.number_format((float) $kotinaSalesTotal, 2) : 'Unavailable' }}</strong></td>
-                                <td style="padding:5px 0 5px 6px">Carts Out on Rent Today<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric(data_get($report, 'kotina_sales.cart_out_on_rent_today')) ? number_format((int) data_get($report, 'kotina_sales.cart_out_on_rent_today')) : 'Unavailable' }}</strong></td>
-                            </tr></table>
+                            <table role="presentation" height="90" style="width:100%;height:90px;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #c8def5;border-radius:7px"><tr><td style="padding:10px">
+                                <table role="presentation" style="width:100%;border-collapse:collapse;font-size:12px;color:#35465e"><tr>
+                                    <td style="width:33.33%;vertical-align:top;padding:4px 5px 4px 0">Total Bookings<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ number_format($kotinaBookingTotal) }}</strong></td>
+                                    <td style="width:33.33%;vertical-align:top;padding:4px 5px">Total Sales Amount ($)<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric($kotinaSalesTotal) ? '$'.number_format((float) $kotinaSalesTotal, 2) : 'Unavailable' }}</strong></td>
+                                    <td style="width:33.33%;vertical-align:top;padding:4px 0 4px 5px">Carts Out on Rent Today<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric(data_get($report, 'kotina_sales.cart_out_on_rent_today')) ? number_format((int) data_get($report, 'kotina_sales.cart_out_on_rent_today')) : 'Unavailable' }}</strong></td>
+                                </tr></table>
+                            </td></tr></table>
                         </td></tr></table>
                     </td>
                 @endif
                 @if($showShopifyTile)
-                    <td class="sales-tile-cell" style="width:50%;vertical-align:top;padding:0 4px 8px">
+                    <td class="sales-tile-cell" style="width:{{ $hasKotinaSales ? '65%' : '100%' }};vertical-align:top;padding:0 4px 8px">
                         <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;background:#effaf3;border:1px solid #c8ead3;border-radius:9px"><tr><td style="padding:13px">
                             <h3 style="font-size:15px;margin:0 0 10px;color:#175b35">The Tourist Point Sales</h3>
-                            <table role="presentation" style="width:100%;border-collapse:collapse;font-size:12px;color:#35465e"><tr>
-                                <td style="padding:5px 6px 5px 0">Total Orders<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ number_format($shopifyTotalOrders) }}</strong></td>
-                                <td style="padding:5px 6px">Total Sales Amount ($)<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric($shopifySalesTotal) ? '$'.number_format((float) $shopifySalesTotal, 2) : '$0.00' }}</strong></td>
-                                <td style="padding:5px 0 5px 6px">Average Order Value<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ '$'.number_format($shopifyTotalOrders > 0 && is_numeric($shopifySalesTotal) ? (float) $shopifySalesTotal / $shopifyTotalOrders : 0, 2) }}</strong></td>
-                            </tr></table>
+                            <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:6px 0;font-size:12px;color:#35465e"><tr>
+                                <td class="shopify-period-cell" style="width:50%;vertical-align:top;padding:0 3px 0 0">
+                                    <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #c8ead3;border-radius:7px"><tr><td style="padding:10px">
+                                        <h4 style="font-size:13px;margin:0 0 8px;color:#175b35">Today</h4>
+                                        <table role="presentation" style="width:100%;border-collapse:collapse"><tr>
+                                            <td style="width:33.33%;vertical-align:top;padding:4px 5px 4px 0">Total Orders<br><strong style="display:inline-block;margin-top:3px;font-size:16px;color:#172b4d">{{ number_format($shopifyTotalOrders) }}</strong></td>
+                                            <td style="width:33.33%;vertical-align:top;padding:4px 5px">Total Sales Amount<br><strong style="display:inline-block;margin-top:3px;font-size:16px;color:#172b4d">{{ is_numeric($shopifySalesTotal) ? '$'.number_format((float) $shopifySalesTotal, 2) : 'Unavailable' }}</strong></td>
+                                        </tr>
+                                        </table>
+                                    </td></tr></table>
+                                </td>
+                                <td class="shopify-period-cell" style="width:50%;vertical-align:top;padding:0 0 0 3px">
+                                    <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #c8ead3;border-radius:7px"><tr><td style="padding:10px">
+                                        <h4 style="font-size:13px;margin:0 0 8px;color:#175b35">Last 7 Days</h4>
+                                        <table role="presentation" style="width:100%;border-collapse:collapse"><tr>
+                                            <td style="width:33.33%;vertical-align:top;padding:4px 5px 4px 0">Total Orders<br><strong style="display:inline-block;margin-top:3px;font-size:16px;color:#172b4d">{{ number_format($shopifySevenDayOrders) }}</strong></td>
+                                            <td style="width:33.33%;vertical-align:top;padding:4px 5px">Total Sales Amount<br><strong style="display:inline-block;margin-top:3px;font-size:16px;color:#172b4d">{{ is_numeric($shopifySevenDaySales) ? '$'.number_format((float) $shopifySevenDaySales, 2) : 'Unavailable' }}</strong></td>
+                                        </tr>
+                                        </table>
+                                    </td></tr></table>
+                                </td>
+                            </table>
                         </td></tr></table>
                     </td>
                 @endif

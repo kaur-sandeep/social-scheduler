@@ -104,11 +104,10 @@ class SendDailySocialSummary extends Command
             $report['online_review_performance'] = $reviewTracking->forDate($reportDate);
             if (config('services.shopify.enabled')) {
                 try {
-                    // Shopify's "today" follows the store timezone, even if the overall
-                    // report is being regenerated for a different --date.
-                    $shopifyTimezone = config('services.shopify.timezone', $timezone);
-                    $shopifyDate = now($shopifyTimezone)->toDateString();
-                    $report['shopify_sales'] = $shopify->getDailySalesReport($shopifyDate);
+                    $shopifyTimezone = config('services.shopify.timezone', 'America/Belize');
+                    $shopifyDate = Carbon::parse($reportDate, $shopifyTimezone)->toDateString();
+                    $report['shopify_sales'] = $shopify->getDailySalesReport($shopifyDate, 1);
+                    $report['shopify_sales_7_days'] = $shopify->getDailySalesReport($shopifyDate, 7);
                 } catch (Throwable $exception) {
                     Log::warning('Shopify sales report data is unavailable; continuing with the social report.', ['report_date' => $reportDate, 'message' => $exception->getMessage()]);
                 }
