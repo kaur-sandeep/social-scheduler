@@ -21,6 +21,10 @@ use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\CommentReportController;
 use App\Http\Controllers\Admin\OnlineReviewTrackingController;
 use App\Http\Controllers\Admin\GoogleAnalyticsController;
+use App\Http\Controllers\WhatsAppWebhookController;
+
+Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('whatsapp.webhook.verify');
+Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])->name('whatsapp.webhook.receive');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'create'])->name('login');
@@ -98,6 +102,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/online-reviews/{tracking}/history', [OnlineReviewTrackingController::class, 'history'])->name('online-reviews.history');
     Route::put('/online-reviews/{tracking}/history/{day}', [OnlineReviewTrackingController::class, 'updateDay'])->name('online-reviews.history.update');
     Route::post('/admin/analytics/send-test-report', [AnalyticsController::class, 'sendTestReport'])->name('analytics.send-test-report');
+    Route::post('/analytics-overview/send-whatsapp-test', [AnalyticsController::class, 'sendWhatsAppTest'])->name('analytics.send-whatsapp-test');
+    Route::get('/analytics-overview/whatsapp-test/{message}', [AnalyticsController::class, 'whatsappTestStatus'])->name('analytics.whatsapp-test-status');
+    Route::post('/analytics-overview/send-whatsapp-template-test', [AnalyticsController::class, 'sendWhatsAppTemplateTest'])->name('analytics.send-whatsapp-template-test');
+    Route::post('/analytics-overview/send-whatsapp-report-test', [AnalyticsController::class, 'sendWhatsAppReportTest'])->name('analytics.send-whatsapp-report-test');
     Route::view('/media-library', 'media.index')->name('media.index');
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::get('/project-settings', [ProjectSettingsController::class, 'index'])->name('project-settings.index');

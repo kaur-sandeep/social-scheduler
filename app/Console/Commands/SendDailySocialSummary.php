@@ -7,11 +7,13 @@ use App\Models\CommentReport;
 use App\Models\DailySocialReport;
 use App\Models\GoogleAnalyticsProperty;
 use App\Models\SocialPage;
+use App\Models\WhatsAppMessage;
 use App\Services\AnalyticsReportSummaryService;
 use App\Services\GoogleAnalyticsService;
 use App\Services\KotinaSalesReportService;
 use App\Services\OnlineReviewTrackingSummary;
 use App\Services\ShopifySalesReportService;
+use App\Services\WhatsAppReportService;
 use App\Services\Social\MetaAnalyticsService;
 use App\Services\Social\InstagramLoginService;
 use App\Services\Social\TikTokService;
@@ -26,7 +28,7 @@ use Throwable;
 
 class SendDailySocialSummary extends Command
 {
-    protected $signature = 'report:send-daily-social-summary {--preview : Generate a local sample report and CSV without emailing or recording it} {--date= : Report date in YYYY-MM-DD format} {--manual : Send now without requiring scheduled reports to be enabled} {--to= : Comma or semicolon separated recipient override for a manual send}';
+    protected $signature = 'report:send-daily-social-summary {--preview : Generate a local sample report and CSV without emailing or recording it} {--date= : Report date in YYYY-MM-DD format} {--manual : Send now without requiring scheduled reports to be enabled} {--whatsapp-only : Send only the WhatsApp report} {--user-id= : Admin user ID associated with a manual WhatsApp report test} {--to= : Comma or semicolon separated recipient override for a manual send}';
     protected $description = 'Email one consolidated daily Facebook, Instagram, and TikTok performance report';
 
     private const COLUMNS = [
@@ -64,34 +66,48 @@ class SendDailySocialSummary extends Command
 
         $preview = (bool) $this->option('preview');
         $manual = (bool) $this->option('manual');
+        $whatsappOnly = (bool) $this->option('whatsapp-only');
+        $sendEmail = ! $preview && ! $whatsappOnly && ($manual || config('social_reports.enabled'));
+        $sendWhatsApp = ! $preview && (bool) config('services.whatsapp.enabled') && (! $manual || $whatsappOnly);
         $recipientOverride = trim((string) $this->option('to'));
         $recipients = $recipientOverride !== ''
             ? array_values(array_filter(array_map('trim', preg_split('/[,;]+/', $recipientOverride) ?: [])))
             : config('social_reports.recipients', []);
         Log::info('Daily social performance report generation started.', ['report_date' => $reportDate, 'preview' => $preview, 'manual' => $manual]);
 
-        if (! $preview && ! $manual) {
-            if (! config('social_reports.enabled')) {
-                $this->warn('Daily email reporting is disabled. Set MANAGER_REPORT_ENABLED=true after reviewing a preview.');
-                Log::notice('Daily social performance email skipped because reporting is disabled.', ['report_date' => $reportDate]);
-                return self::SUCCESS;
-            }
-            if ($recipients === []) {
-                $this->error('No manager email recipient is configured in MANAGER_REPORT_EMAIL.');
-                Log::error('Daily social performance email cannot run without configured recipients.', ['report_date' => $reportDate]);
-                return self::FAILURE;
-            }
+        if (! $preview && $sendEmail && ! $manual && $recipients === [] && ! $sendWhatsApp) {
+            $this->error('No manager email recipient is configured in MANAGER_REPORT_EMAIL.');
+            Log::error('Daily social performance email cannot run without configured recipients.', ['report_date' => $reportDate]);
+            return self::FAILURE;
+        }
+        if (! $preview && $sendEmail && $recipients === [] && $sendWhatsApp) {
+            $sendEmail = false;
+            Log::warning('Daily email report skipped because no email recipients are configured; continuing with WhatsApp.');
+        }
+        if (! $preview && ! $sendEmail && ! $sendWhatsApp) {
+            $this->warn('Daily report delivery is disabled. Enable email or WhatsApp report delivery in configuration.');
+            return self::SUCCESS;
+        }
+        if ($sendWhatsApp && ! $manual && WhatsAppMessage::where('message_type', 'report')->whereDate('created_at', $reportDate)->exists()) {
+            $sendWhatsApp = false;
+            Log::info('WhatsApp daily report already has a message record; skipping repeat send.', ['report_date' => $reportDate]);
+        }
+
+        if (! $preview && $sendEmail && ! $manual) {
             $claim = $this->claimReportDate($reportDate);
             if ($claim === 'sent') {
-                $this->info("A report for {$reportDate} has already been sent; skipping duplicate.");
-                return self::SUCCESS;
+                if (! $sendWhatsApp) {
+                    $this->info("A report for {$reportDate} has already been sent; skipping duplicate.");
+                    return self::SUCCESS;
+                }
+                $sendEmail = false;
             }
             if ($claim === 'busy') {
                 $this->warn("A report for {$reportDate} is already being generated.");
                 return self::SUCCESS;
             }
         }
-        if (! $preview && $recipients === []) {
+        if (! $preview && $sendEmail && $recipients === []) {
             $this->error('No recipient emails are configured. Add MANAGER_REPORT_EMAIL or pass --to for a manual send.');
             return self::FAILURE;
         }
@@ -129,6 +145,36 @@ class SendDailySocialSummary extends Command
                 $this->writePreview($report);
                 return self::SUCCESS;
             }
+            $whatsAppMessage = null;
+            $whatsAppFailed = false;
+            if ($sendWhatsApp) {
+                try {
+                    $whatsAppMessage = app(WhatsAppReportService::class)->send(
+                        $report,
+                        $whatsappOnly && is_numeric($this->option('user-id')) ? (int) $this->option('user-id') : null,
+                        $whatsappOnly,
+                    );
+                    $this->info('WhatsApp report accepted by Meta. WAMID: '.$whatsAppMessage->message_id);
+                } catch (Throwable $exception) {
+                    $whatsAppFailed = true;
+                    Log::error('Daily WhatsApp report delivery failed.', [
+                        'report_date' => $reportDate,
+                        'message' => $exception->getMessage(),
+                        'exception' => $exception,
+                    ]);
+                    if ($whatsappOnly) {
+                        $this->error('WhatsApp report could not be sent: '.$exception->getMessage());
+                        return self::FAILURE;
+                    }
+                }
+            }
+            if ($whatsappOnly) {
+                return self::SUCCESS;
+            }
+            if (! $sendEmail) {
+                return $whatsAppFailed ? self::FAILURE : self::SUCCESS;
+            }
+
             Log::info('Submitting daily social performance report to mail transport.', [
                 'report_date' => $reportDate,
                 'recipient_count' => count($recipients),

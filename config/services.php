@@ -75,4 +75,16 @@ return [
         'company_id' => env('KOTINA_COMPANY_ID'),
     ],
 
+    'whatsapp' => [
+        'enabled' => (bool) env('WHATSAPP_ENABLED', false),
+        'access_token' => env('WHATSAPP_ACCESS_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'api_version' => env('WHATSAPP_API_VERSION'),
+        'test_recipient' => env('WHATSAPP_TEST_RECIPIENT'),
+        'webhook_verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN'),
+        'app_secret' => env('META_APP_SECRET'),
+        'test_template_name' => env('WHATSAPP_TEST_TEMPLATE_NAME'),
+        'test_template_language' => env('WHATSAPP_TEST_TEMPLATE_LANGUAGE', 'en_US'),
+    ],
+
 ];

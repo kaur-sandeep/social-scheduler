@@ -35,7 +35,7 @@
                                 <table role="presentation" style="width:100%;border-collapse:collapse;font-size:12px;color:#35465e"><tr>
                                     <td style="width:33.33%;vertical-align:top;padding:4px 5px 4px 0">Total Bookings<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ number_format($kotinaBookingTotal) }}</strong></td>
                                     <td style="width:33.33%;vertical-align:top;padding:4px 5px">Total Sales Amount ($)<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric($kotinaSalesTotal) ? '$'.number_format((float) $kotinaSalesTotal, 2) : 'Unavailable' }}</strong></td>
-                                    <td style="width:33.33%;vertical-align:top;padding:4px 0 4px 5px">Carts Out on Rent Today<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric(data_get($report, 'kotina_sales.cart_out_on_rent_today')) ? number_format((int) data_get($report, 'kotina_sales.cart_out_on_rent_today')) : 'Unavailable' }}</strong></td>
+                                    <td style="width:33.33%;vertical-align:top;padding:4px 0 4px 5px">Carts Out on Rent Yesterday<br><strong style="display:inline-block;margin-top:4px;font-size:18px;color:#172b4d">{{ is_numeric(data_get($report, 'kotina_sales.cart_out_on_rent_today')) ? number_format((int) data_get($report, 'kotina_sales.cart_out_on_rent_today')) : 'Unavailable' }}</strong></td>
                                 </tr></table>
                             </td></tr></table>
                         </td></tr></table>
@@ -48,7 +48,7 @@
                             <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:6px 0;font-size:12px;color:#35465e"><tr>
                                 <td class="shopify-period-cell" style="width:50%;vertical-align:top;padding:0 3px 0 0">
                                     <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #c8ead3;border-radius:7px"><tr><td style="padding:10px">
-                                        <h4 style="font-size:13px;margin:0 0 8px;color:#175b35">Today</h4>
+                                        <h4 style="font-size:13px;margin:0 0 8px;color:#175b35">Yesterday</h4>
                                         <table role="presentation" style="width:100%;border-collapse:collapse"><tr>
                                             <td style="width:33.33%;vertical-align:top;padding:4px 5px 4px 0">Total Orders<br><strong style="display:inline-block;margin-top:3px;font-size:16px;color:#172b4d">{{ number_format($shopifyTotalOrders) }}</strong></td>
                                             <td style="width:33.33%;vertical-align:top;padding:4px 5px">Total Sales Amount<br><strong style="display:inline-block;margin-top:3px;font-size:16px;color:#172b4d">{{ is_numeric($shopifySalesTotal) ? '$'.number_format((float) $shopifySalesTotal, 2) : 'Unavailable' }}</strong></td>

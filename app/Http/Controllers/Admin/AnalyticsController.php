@@ -5,7 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SocialPage;
 use App\Models\GoogleAnalyticsProperty;
+use App\Models\WhatsAppMessage;
 use App\Services\GoogleAnalyticsService;
+use App\Services\WhatsAppService;
+use App\Services\WhatsAppMessageStatusService;
+use App\Services\WhatsAppReportService;
 use App\Services\Social\MetaAnalyticsService;
 use App\Services\Social\InstagramLoginService;
 use Illuminate\Http\Request;
@@ -22,6 +26,160 @@ use Throwable;
 
 class AnalyticsController extends Controller
 {
+    public function sendWhatsAppTest(Request $request, WhatsAppService $whatsApp)
+    {
+        return $this->sendConfiguredWhatsAppTest($request, $whatsApp, false);
+    }
+
+    public function sendWhatsAppTemplateTest(Request $request, WhatsAppService $whatsApp)
+    {
+        abort_unless($request->user()->is_admin, 403);
+        abort_unless(filled(config('services.whatsapp.test_template_name')), 404);
+
+        return $this->sendConfiguredWhatsAppTest($request, $whatsApp, true);
+    }
+
+    public function whatsappTestStatus(Request $request, WhatsAppMessage $message)
+    {
+        abort_unless($request->user()->is_admin && $message->user_id === $request->user()->id, 403);
+
+        return response()->json([
+            'message_id' => $message->message_id,
+            'status' => $message->status,
+            'failure_code' => $message->failure_code,
+            'failure_description' => $message->failure_description,
+            'status_timestamp' => $message->status_timestamp?->toIso8601String(),
+        ]);
+    }
+
+    public function sendWhatsAppReportTest(Request $request, WhatsAppReportService $whatsAppReport)
+    {
+        abort_unless($request->user()->is_admin, 403);
+        if (! $whatsAppReport->isConfigured()) {
+            return response()->json(['message' => 'WhatsApp report delivery is not configured. Check WHATSAPP_ENABLED, WHATSAPP_TEST_RECIPIENT, and WHATSAPP_TEST_TEMPLATE_NAME.'], 422);
+        }
+
+        $lock = Cache::lock('manual-whatsapp-report:'.$request->user()->id, 600);
+        if (! $lock->get()) {
+            return response()->json(['message' => 'A WhatsApp report is already being generated. Please wait before trying again.'], 429);
+        }
+
+        try {
+            $exitCode = Artisan::call('report:send-daily-social-summary', [
+                '--manual' => true,
+                '--whatsapp-only' => true,
+                '--user-id' => $request->user()->id,
+            ]);
+            if ($exitCode !== 0) {
+                $output = trim(Artisan::output());
+                return response()->json([
+                    'message' => $output !== '' ? $output : 'The WhatsApp report could not be generated or sent. Check the application log.',
+                ], 502);
+            }
+
+            $message = WhatsAppMessage::query()
+                ->where('user_id', $request->user()->id)
+                ->where('message_type', 'report_test')
+                ->latest('id')
+                ->first();
+            if (! $message) {
+                return response()->json(['message' => 'The WhatsApp report completed without a stored message ID. Check the application log.'], 502);
+            }
+
+            return response()->json([
+                'message' => 'Report accepted by Meta. Delivery status will update when the webhook is available.',
+                'message_id' => $message->message_id,
+                'record_id' => $message->id,
+                'status' => $message->status,
+            ]);
+        } catch (Throwable $exception) {
+            Log::error('Manual WhatsApp report test failed.', [
+                'user_id' => $request->user()->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return response()->json(['message' => 'The WhatsApp report could not be generated or sent. Check the application log.'], 500);
+        } finally {
+            try {
+                $lock->release();
+            } catch (Throwable $exception) {
+                Log::warning('Could not release the manual WhatsApp report lock; it will expire automatically.', [
+                    'user_id' => $request->user()->id,
+                    'message' => $exception->getMessage(),
+                ]);
+            }
+        }
+    }
+
+    private function sendConfiguredWhatsAppTest(Request $request, WhatsAppService $whatsApp, bool $useTemplate)
+    {
+        abort_unless($request->user()->is_admin, 403);
+        $recipient = (string) config('services.whatsapp.test_recipient', '');
+        $maskedRecipient = $recipient === '' ? null : '***'.substr(preg_replace('/\D/', '', $recipient) ?: '', -4);
+
+        try {
+            if (! $whatsApp->isConfigured()) {
+                throw new \RuntimeException('WhatsApp is not configured. Set WHATSAPP_ENABLED=true and provide the required credentials.');
+            }
+            if ($recipient === '') {
+                throw new \RuntimeException('No WhatsApp test recipient is configured. Set WHATSAPP_TEST_RECIPIENT in the server environment.');
+            }
+
+            $result = $useTemplate
+                ? $whatsApp->sendTemplateTestMessage(
+                    $recipient,
+                    (string) config('services.whatsapp.test_template_name'),
+                    (string) config('services.whatsapp.test_template_language', 'en_US'),
+                )
+                : $whatsApp->sendTestMessage(
+                    $recipient,
+                    'Hello! WhatsApp integration with Social Scheduler is working successfully.',
+                );
+
+            $message = WhatsAppMessage::create([
+                'user_id' => $request->user()->id,
+                'message_id' => $result['message_id'],
+                'recipient_masked' => $maskedRecipient,
+                'message_type' => $useTemplate ? 'template' : 'text',
+                'status' => 'accepted',
+                'api_status' => $result['status'],
+            ]);
+            app(WhatsAppMessageStatusService::class)->applyPending($message);
+
+            Log::info('WhatsApp test message accepted by Meta.', [
+                'user_id' => $request->user()->id,
+                'recipient' => $maskedRecipient,
+                'message_id' => $result['message_id'],
+                'api_status' => $result['status'],
+                'success' => true,
+                'timestamp' => now()->toIso8601String(),
+            ]);
+
+            return response()->json([
+                'message' => 'Message accepted by Meta. Delivery is still unconfirmed.',
+                'message_id' => $message->message_id,
+                'record_id' => $message->id,
+                'status' => $message->status,
+            ]);
+        } catch (Throwable $exception) {
+            $errorMessage = $exception->getMessage();
+            $token = (string) config('services.whatsapp.access_token', '');
+            if ($token !== '') {
+                $errorMessage = str_replace($token, '[redacted]', $errorMessage);
+            }
+            Log::warning('WhatsApp test message failed.', [
+                'user_id' => $request->user()->id,
+                'recipient' => $maskedRecipient,
+                'api_status' => $exception->getCode() > 0 ? $exception->getCode() : null,
+                'success' => false,
+                'error' => $errorMessage,
+                'timestamp' => now()->toIso8601String(),
+            ]);
+
+            return response()->json(['message' => $errorMessage], 502);
+        }
+    }
+
     public function sendTestReport(Request $request)
     {
         abort_unless($request->user()->is_admin, 403);
