@@ -75,6 +75,20 @@ return [
         'company_id' => env('KOTINA_COMPANY_ID'),
     ],
 
+    'app_downloads' => [
+        'google_play' => [
+            'package_name' => env('GOOGLE_PLAY_PACKAGE_NAME', 'com.kotinarewards.app'),
+            'service_account_json' => env('GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'),
+            'bucket' => env('GOOGLE_PLAY_REPORT_BUCKET', 'pubsite_prod_6447689077323323029'),
+        ],
+        'app_store' => [
+            'issuer_id' => env('APP_STORE_CONNECT_ISSUER_ID'),
+            'key_id' => env('APP_STORE_CONNECT_KEY_ID'),
+            'private_key_path' => env('APP_STORE_CONNECT_PRIVATE_KEY_PATH'),
+            'app_id' => env('APP_STORE_CONNECT_APP_ID'),
+        ],
+    ],
+
     'whatsapp' => [
         'enabled' => (bool) env('WHATSAPP_ENABLED', false),
         'access_token' => env('WHATSAPP_ACCESS_TOKEN'),

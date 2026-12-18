@@ -28,6 +28,7 @@
             <a class="nav-link {{ request()->routeIs('posts.index') ? 'active' : '' }}" href="{{ route('posts.index') }}"><i class="bi bi-list-task"></i> Scheduled Posts</a>
             <a class="nav-link {{ request()->routeIs('posts.imports.*') ? 'active' : '' }}" href="{{ route('posts.imports.index') }}"><i class="bi bi-file-earmark-arrow-up"></i> Import Posts</a>
             <a class="nav-link {{ request()->routeIs('analytics.*', 'accounts.analytics') ? 'active' : '' }}" href="{{ route('analytics.index') }}"><i class="bi bi-bar-chart"></i> Analytics</a>
+            <a class="nav-link {{ request()->routeIs('app-downloads.*') ? 'active' : '' }}" href="{{ route('app-downloads.index') }}"><i class="bi bi-download"></i> App Downloads</a>
             <a class="nav-link {{ request()->routeIs('comment-reports.*') ? 'active' : '' }}" href="{{ route('comment-reports.index') }}"><i class="bi bi-chat-square-text"></i> Comment Report</a>
             <a class="nav-link {{ request()->routeIs('online-reviews.*') ? 'active' : '' }}" href="{{ route('online-reviews.index') }}"><i class="bi bi-star"></i> Online Review Tracking</a>
         </nav>

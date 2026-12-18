@@ -139,6 +139,18 @@ class DailySocialSummaryReportTest extends TestCase
             $this->assertStringContainsString('Please find the social media report below.', $mail->render());
             $this->assertStringContainsString('Oct 27, 2026 to Nov 2, 2026', $mail->report['period_label']);
             $this->assertStringContainsString('Last 7 Days Unique Views', $mail->render());
+            $reportWithDownloads = $mail->report;
+            $reportWithDownloads['app_downloads'] = [
+                'android' => ['downloads' => 16, 'status' => 'available'],
+                'ios' => ['downloads' => 18, 'status' => 'available'],
+            ];
+            $downloadHtml = (new DailySocialPerformanceReport($reportWithDownloads))->render();
+            $this->assertStringNotContainsString('Tourist Point App Downloads', $downloadHtml);
+            $this->assertStringNotContainsString('>16</td>', $downloadHtml);
+            $this->assertStringNotContainsString('>18</td>', $downloadHtml);
+            $reportWithDownloads['app_downloads']['android'] = ['downloads' => null, 'status' => 'unavailable'];
+            $unavailableHtml = (new DailySocialPerformanceReport($reportWithDownloads))->render();
+            $this->assertStringNotContainsString('>Unavailable</td>', $unavailableHtml);
             $this->assertStringNotContainsString('N/A', $mail->render());
             $this->assertSame(['Facebook', 'Instagram'], collect($mail->report['rows'])->pluck('account_type')->all());
             $this->assertCount(1, $mail->report['brand_summaries']);

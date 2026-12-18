@@ -89,8 +89,8 @@ class WhatsAppReportService
             'Alaia: '.$specificCount('Alaia Page'),
             'Airport Middle Ad: '.$specificCount('Airport Middle Ad Page'),
             'Airport Full Ad: '.$specificCount('Airport Full Ad Page'),
-            'Tourist Point App Downloads: Android: '.$displayCount(data_get($report, 'app_downloads.android')),
-            'iOS: '.$displayCount(data_get($report, 'app_downloads.ios')),
+            'Tourist Point App Downloads: Android: '.$displayCount(data_get($report, 'app_downloads.android.downloads')),
+            'iOS: '.$displayCount(data_get($report, 'app_downloads.ios.downloads')),
         ]);
     }
 }

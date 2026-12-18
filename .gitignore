@@ -16,7 +16,10 @@
 /public/build
 /public/hot
 /public/storage
+/public/credentials/
 /storage/*.key
+/storage/credentials/
+/credentials/
 /storage/pail
 /vendor
 Homestead.json

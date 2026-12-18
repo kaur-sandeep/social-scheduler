@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\CommentReportController;
 use App\Http\Controllers\Admin\OnlineReviewTrackingController;
 use App\Http\Controllers\Admin\GoogleAnalyticsController;
+use App\Http\Controllers\Admin\AppDownloadController;
 use App\Http\Controllers\WhatsAppWebhookController;
 
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('whatsapp.webhook.verify');
@@ -91,6 +92,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/logs', [LogController::class, 'index'])->name('logs.index');
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+    Route::get('/app-downloads', [AppDownloadController::class, 'index'])->name('app-downloads.index');
     Route::get('/comment-reports', [CommentReportController::class, 'index'])->name('comment-reports.index');
     Route::post('/comment-reports', [CommentReportController::class, 'store'])->name('comment-reports.store');
     Route::get('/comment-reports/{commentReport}/edit', [CommentReportController::class, 'edit'])->name('comment-reports.edit');

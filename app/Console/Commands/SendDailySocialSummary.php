@@ -9,6 +9,7 @@ use App\Models\GoogleAnalyticsProperty;
 use App\Models\SocialPage;
 use App\Models\WhatsAppMessage;
 use App\Services\AnalyticsReportSummaryService;
+use App\Services\AppDownloadReportService;
 use App\Services\GoogleAnalyticsService;
 use App\Services\KotinaSalesReportService;
 use App\Services\OnlineReviewTrackingSummary;
@@ -51,7 +52,7 @@ class SendDailySocialSummary extends Command
         'yesterday_shares', 'seven_day_shares', 'yesterday_saves', 'seven_day_saves',
     ];
 
-    public function handle(MetaAnalyticsService $analytics, AnalyticsReportSummaryService $summaryService, InstagramLoginService $instagram, TikTokService $tiktok, GoogleAnalyticsService $googleAnalytics, OnlineReviewTrackingSummary $reviewTracking, ShopifySalesReportService $shopify, KotinaSalesReportService $kotina): int
+    public function handle(MetaAnalyticsService $analytics, AnalyticsReportSummaryService $summaryService, InstagramLoginService $instagram, TikTokService $tiktok, GoogleAnalyticsService $googleAnalytics, OnlineReviewTrackingSummary $reviewTracking, ShopifySalesReportService $shopify, KotinaSalesReportService $kotina, AppDownloadReportService $appDownloads): int
     {
         $timezone = config('social_reports.timezone', 'Asia/Kolkata');
         try {
@@ -114,6 +115,9 @@ class SendDailySocialSummary extends Command
 
         try {
             $report = $this->buildReport($analytics, $summaryService, $instagram, $tiktok, $reportDate, $timezone, $manual);
+            if ($sendWhatsApp) {
+                $report['app_downloads'] = $appDownloads->getDailyAppDownloads($reportDate);
+            }
             $report['ga4_traffic'] = $this->buildGa4Traffic($googleAnalytics, $reportDate, $timezone);
             $touristPointPropertyId = $report['ga4_traffic']['businesses']['Tourist Point']['property_id'] ?? null;
             $report['specific_url_traffic'] = $this->buildSpecificUrlTraffic($googleAnalytics, $reportDate, $timezone, $touristPointPropertyId);
