@@ -25,11 +25,9 @@
 <style>.overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px}.overview-card{background:#fff;border:1px solid #e7ebf0;border-radius:12px;padding:18px}.overview-card small{color:#667085}.overview-card strong{display:block;font-size:1.6rem;margin:6px 0}</style>
 <div class="panel mb-3"><form method="get" class="d-flex flex-wrap align-items-end gap-3"><div><label class="form-label">Platform</label><select class="form-select" name="platform"><option value="all" @selected($platform==='all')>All Platforms</option><option value="facebook" @selected($platform==='facebook')>Facebook</option><option value="instagram" @selected($platform==='instagram')>Instagram</option></select></div><div><label class="form-label">Period</label><select class="form-select" name="range">@foreach(['today'=>'Today','yesterday'=>'Yesterday','last_7_days'=>'Last 7 Completed Days','last_30_days'=>'Last 30 Days','this_month'=>'This Month','last_month'=>'Last Month'] as $key=>$label)<option value="{{ $key }}" @selected($range===$key)>{{ $label }}</option>@endforeach</select></div><button class="btn btn-primary">Apply</button></form></div>
 @if(auth()->user()->is_admin)
-<div class="d-flex justify-content-end flex-wrap gap-2 mb-3"><form id="send-test-report-form" method="post" action="{{ route('analytics.send-test-report') }}">@csrf<button id="send-test-report-button" class="btn btn-outline-primary" type="submit"><i class="bi bi-envelope-check me-1"></i> <span>Send Test Report</span></button></form><form id="send-whatsapp-test-form" method="post" action="{{ route('analytics.send-whatsapp-test') }}">@csrf<button id="send-whatsapp-test-button" class="btn btn-outline-success" type="submit"><i class="bi bi-whatsapp me-1"></i> <span>Send Test WhatsApp Message</span></button></form>
-@if(filled(config('services.whatsapp.test_template_name')))<form id="send-whatsapp-template-test-form" method="post" action="{{ route('analytics.send-whatsapp-template-test') }}">@csrf<button id="send-whatsapp-template-test-button" class="btn btn-outline-success" type="submit"><i class="bi bi-whatsapp me-1"></i> <span>Send Template Test</span></button></form>@endif</div>
-@if(config('services.whatsapp.enabled') && filled(config('services.whatsapp.test_recipient')) && filled(config('services.whatsapp.test_template_name')))<div class="d-flex justify-content-end mb-3"><form id="send-whatsapp-report-test-form" method="post" action="{{ route('analytics.send-whatsapp-report-test') }}">@csrf<button id="send-whatsapp-report-test-button" class="btn btn-success" type="submit"><i class="bi bi-whatsapp me-1"></i> <span>Send WhatsApp Report Test</span></button></form></div>@endif
+<div class="d-flex justify-content-end flex-wrap gap-2 mb-3"><form id="send-test-report-form" method="post" action="{{ route('analytics.send-test-report') }}">@csrf<button id="send-test-report-button" class="btn btn-outline-primary" type="submit"><i class="bi bi-envelope-check me-1"></i> <span>Send Test Report</span></button></form><form id="send-textbee-report-test-form" method="post" action="{{ route('analytics.send-textbee-report-test') }}">@csrf<button id="send-textbee-report-test-button" class="btn btn-success" type="submit"><i class="bi bi-chat-dots me-1"></i> <span>Send TextBee Report Test</span></button></form></div>
 <div id="send-test-report-notice" class="alert d-none" role="status" aria-live="polite"></div>
-<div id="send-whatsapp-test-notice" class="alert d-none" role="status" aria-live="polite"></div>
+<div id="send-textbee-report-notice" class="alert d-none" role="status" aria-live="polite"></div>
 @endif
 <div class="alert alert-info">Combined audience is the sum of connected account follower totals. It does not represent unique people. Reach and views remain separated by platform and account.</div>
 <div class="overview-grid"><div class="overview-card"><small>Facebook followers</small><strong>{{ number_format($facebookFollowers) }}</strong><small>Current followers across connected Facebook Pages</small></div><div class="overview-card"><small>Facebook views · selected period</small><strong>{{ number_format($metricTotal('page_media_view')) }}</strong><small>Metric totals across Facebook accounts</small></div><div class="overview-card"><small>Instagram followers</small><strong>{{ number_format($instagramFollowers) }}</strong><small>Current followers across connected Instagram accounts</small></div><div class="overview-card"><small>Instagram views · selected period</small><strong>{{ number_format($metricTotal('views')) }}</strong><small>Metric totals across Instagram accounts</small></div><div class="overview-card"><small>Published posts in period</small><strong>{{ number_format($contentTotal) }}</strong><small>Counts from the connected Facebook and Instagram APIs</small></div></div>
@@ -94,11 +92,6 @@
     const form = document.getElementById('send-test-report-form');
     const button = document.getElementById('send-test-report-button');
     const notice = document.getElementById('send-test-report-notice');
-    const whatsappForm = document.getElementById('send-whatsapp-test-form');
-    const whatsappButton = document.getElementById('send-whatsapp-test-button');
-    const whatsappNotice = document.getElementById('send-whatsapp-test-notice');
-    const templateForm = document.getElementById('send-whatsapp-template-test-form');
-    const reportTestForm = document.getElementById('send-whatsapp-report-test-form');
     if (!form || !button || !notice) return;
     let sending = false;
     form.addEventListener('submit', async (event) => {
@@ -130,53 +123,35 @@
         }
     });
 
-    const statusLabels = {accepted: 'Message accepted by Meta. Delivery is still unconfirmed.', sent: 'Sent by WhatsApp.', delivered: 'Delivered to the recipient.', read: 'Read by the recipient.', failed: 'Message failed.'};
-    const attachWhatsAppTest = (testForm, testButton, defaultLabel) => {
-        if (!testForm || !testButton) return;
-        let sendingWhatsApp = false;
-        testForm.addEventListener('submit', async (event) => {
+    const textBeeForm = document.getElementById('send-textbee-report-test-form');
+    const textBeeButton = document.getElementById('send-textbee-report-test-button');
+    const textBeeNotice = document.getElementById('send-textbee-report-notice');
+    if (textBeeForm && textBeeButton && textBeeNotice) {
+        let sendingTextBee = false;
+        textBeeForm.addEventListener('submit', async (event) => {
             event.preventDefault();
-            if (sendingWhatsApp) return;
-            sendingWhatsApp = true;
-            testButton.disabled = true;
-            testButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span><span>Sending WhatsApp Message...</span>';
-            whatsappNotice.className = 'alert d-none';
+            if (sendingTextBee) return;
+            if (!window.confirm('Send the dynamically generated daily report by SMS to all TEXTBEE_RECIPIENTS numbers?')) return;
+            sendingTextBee = true;
+            textBeeButton.disabled = true;
+            textBeeButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span><span>Sending SMS Report...</span>';
+            textBeeNotice.className = 'alert d-none';
             try {
-                const response = await fetch(testForm.action, {method: 'POST', headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, body: new FormData(testForm), credentials: 'same-origin'});
+                const response = await fetch(textBeeForm.action, {method: 'POST', headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, body: new FormData(textBeeForm), credentials: 'same-origin'});
                 const result = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(result.message || 'The WhatsApp test message could not be sent.');
-                whatsappNotice.className = 'alert alert-success';
-                const statusUrl = result.record_id ? @json(url('/analytics-overview/whatsapp-test')) + '/' + result.record_id : null;
-                const showStatus = (data) => {
-                    const label = statusLabels[data.status] || statusLabels.accepted;
-                    whatsappNotice.textContent = label + (data.wamid ? ' Message ID: ' + data.wamid : '');
-                    if (data.status === 'failed' && data.failure_description) whatsappNotice.textContent += ' ' + data.failure_description + (data.failure_code ? ' (Code ' + data.failure_code + ')' : '');
-                    whatsappNotice.className = data.status === 'failed' ? 'alert alert-danger' : 'alert alert-success';
-                };
-                showStatus({status: result.status || 'accepted', wamid: result.message_id});
-                if (statusUrl && result.status === 'accepted') {
-                    for (let attempt = 0; attempt < 15; attempt++) {
-                        await new Promise(resolve => setTimeout(resolve, 2000));
-                        const statusResponse = await fetch(statusUrl, {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'});
-                        if (!statusResponse.ok) break;
-                        const current = await statusResponse.json();
-                        showStatus({...current, wamid: result.message_id});
-                        if (current.status !== 'accepted') break;
-                    }
-                }
+                if (!response.ok) throw new Error(result.message || 'The SMS report could not be sent through TextBee.');
+                textBeeNotice.textContent = result.message || 'TextBee accepted the SMS report request.';
+                textBeeNotice.className = 'alert alert-success';
             } catch (error) {
-                whatsappNotice.textContent = error.message || 'The WhatsApp test message could not be sent. Please check the application log.';
-                whatsappNotice.className = 'alert alert-danger';
+                textBeeNotice.textContent = error.message || 'The SMS report could not be sent through TextBee. Check the application log.';
+                textBeeNotice.className = 'alert alert-danger';
             } finally {
-                sendingWhatsApp = false;
-                testButton.disabled = false;
-                testButton.innerHTML = defaultLabel;
+                sendingTextBee = false;
+                textBeeButton.disabled = false;
+                textBeeButton.innerHTML = '<i class="bi bi-chat-dots me-1"></i> <span>Send TextBee Report Test</span>';
             }
         });
-    };
-    attachWhatsAppTest(whatsappForm, whatsappButton, '<i class="bi bi-whatsapp me-1"></i> <span>Send Test WhatsApp Message</span>');
-    attachWhatsAppTest(templateForm, document.getElementById('send-whatsapp-template-test-button'), '<i class="bi bi-whatsapp me-1"></i> <span>Send Template Test</span>');
-    attachWhatsAppTest(reportTestForm, document.getElementById('send-whatsapp-report-test-button'), '<i class="bi bi-whatsapp me-1"></i> <span>Send WhatsApp Report Test</span>');
+    }
 })();
 </script>@endpush
 @endif

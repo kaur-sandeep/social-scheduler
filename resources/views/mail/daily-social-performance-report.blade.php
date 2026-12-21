@@ -72,6 +72,15 @@
                 @endif
             </tr></table>
         @endif
+        @php($androidAppDownloads = data_get($report, 'app_downloads.android_active_device_installs.downloads'))
+        <h2 style="font-size:18px;margin:18px 0 8px;color:#172b4d">Tourist Point App Downloads</h2>
+        <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;background:#eff7ff;border:1px solid #c8def5;border-radius:9px;margin:0 0 18px"><tr><td style="padding:13px">
+            <div style="font-size:12px;color:#35465e">Android active device installs</div>
+            <strong style="display:inline-block;margin-top:4px;font-size:20px;color:#172b4d">{{ is_numeric($androidAppDownloads) && data_get($report, 'app_downloads.android_active_device_installs.status') === 'available' ? number_format((int) $androidAppDownloads) : 'Unavailable' }}</strong>
+            @if(data_get($report, 'app_downloads.android_active_device_installs.status') === 'available')
+                <div style="font-size:11px;color:#68778b;margin-top:4px">Latest report: {{ \Illuminate\Support\Carbon::parse(data_get($report, 'app_downloads.android_active_device_installs.report_date'))->format('M j, Y') }}</div>
+            @endif
+        </td></tr></table>
         @php($hiddenColumnKeys = ['yesterday_unique_views', 'seven_day_unique_views', 'yesterday_likes', 'seven_day_likes', 'yesterday_shares', 'seven_day_shares', 'yesterday_saves', 'seven_day_saves'])
         @php($visibleColumnCount = count($report['columns']) - count($hiddenColumnKeys))
         @foreach($report['table_groups'] as $tableGroup)

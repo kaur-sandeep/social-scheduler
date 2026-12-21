@@ -9,12 +9,22 @@ class AppDownloadReportService
 {
     public function __construct(private GooglePlayDownloadService $googlePlay, private AppStoreDownloadService $appStore) {}
 
+    public function googlePlayDiagnostics(): array
+    {
+        return $this->googlePlay->diagnostics();
+    }
+
     public function getDailyAppDownloads(string $date): array
     {
         $android = $this->platformDownloads('android', $date, fn () => $this->googlePlay->dailyDownloads($date));
         $ios = $this->platformDownloads('ios', $date, fn () => $this->appStore->dailyDownloads($date));
 
-        return ['android' => $android, 'ios' => $ios, 'report_date' => $date];
+        return [
+            'android' => $android,
+            'android_active_device_installs' => $this->googlePlay->activeDeviceInstalls(),
+            'ios' => $ios,
+            'report_date' => $date,
+        ];
     }
 
     /** Return per-day platform counts ending on the supplied report date. */

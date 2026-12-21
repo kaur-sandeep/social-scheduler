@@ -101,4 +101,11 @@ return [
         'test_template_language' => env('WHATSAPP_TEST_TEMPLATE_LANGUAGE', 'en_US'),
     ],
 
+    'textbee' => [
+        'enabled' => (bool) env('TEXTBEE_ENABLED', false),
+        'api_key' => env('TEXTBEE_API_KEY'),
+        'recipients' => array_values(array_filter(array_map('trim', explode(',', (string) env('TEXTBEE_RECIPIENTS', ''))))),
+        'timeout' => (int) env('TEXTBEE_TIMEOUT', 30),
+    ],
+
 ];

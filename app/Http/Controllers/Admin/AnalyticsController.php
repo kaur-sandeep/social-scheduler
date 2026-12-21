@@ -10,6 +10,7 @@ use App\Services\GoogleAnalyticsService;
 use App\Services\WhatsAppService;
 use App\Services\WhatsAppMessageStatusService;
 use App\Services\WhatsAppReportService;
+use App\Services\TextBeeReportService;
 use App\Services\Social\MetaAnalyticsService;
 use App\Services\Social\InstagramLoginService;
 use Illuminate\Http\Request;
@@ -104,6 +105,56 @@ class AnalyticsController extends Controller
                 $lock->release();
             } catch (Throwable $exception) {
                 Log::warning('Could not release the manual WhatsApp report lock; it will expire automatically.', [
+                    'user_id' => $request->user()->id,
+                    'message' => $exception->getMessage(),
+                ]);
+            }
+        }
+    }
+
+    public function sendTextBeeReportTest(Request $request, TextBeeReportService $textBee)
+    {
+        abort_unless($request->user()->is_admin, 403);
+        if (! $textBee->isConfigured()) {
+            return response()->json(['message' => 'TextBee report delivery is not configured. Set TEXTBEE_ENABLED=true and provide TEXTBEE_API_KEY and TEXTBEE_RECIPIENTS.'], 422);
+        }
+
+        $lock = Cache::lock('manual-textbee-report:'.$request->user()->id, 600);
+        if (! $lock->get()) {
+            return response()->json(['message' => 'A TextBee report is already being generated. Please wait before trying again.'], 429);
+        }
+
+        try {
+            $exitCode = Artisan::call('report:send-daily-social-summary', [
+                '--manual' => true,
+                '--textbee-only' => true,
+                '--user-id' => $request->user()->id,
+            ]);
+            if ($exitCode !== 0) {
+                Log::warning('Manual TextBee report test failed.', [
+                    'user_id' => $request->user()->id,
+                    'exit_code' => $exitCode,
+                    'output' => trim(Artisan::output()),
+                ]);
+
+                return response()->json(['message' => 'TextBee did not accept the report. Check the application log.'], 502);
+            }
+
+            return response()->json([
+                'message' => 'TextBee accepted the report request for '.count(config('services.textbee.recipients', [])).' recipient(s).',
+            ]);
+        } catch (Throwable $exception) {
+            Log::error('Manual TextBee report test failed.', [
+                'user_id' => $request->user()->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return response()->json(['message' => 'The report could not be sent through TextBee. Check the application log.'], 500);
+        } finally {
+            try {
+                $lock->release();
+            } catch (Throwable $exception) {
+                Log::warning('Could not release the manual TextBee report lock; it will expire automatically.', [
                     'user_id' => $request->user()->id,
                     'message' => $exception->getMessage(),
                 ]);

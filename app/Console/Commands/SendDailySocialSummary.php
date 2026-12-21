@@ -15,6 +15,7 @@ use App\Services\KotinaSalesReportService;
 use App\Services\OnlineReviewTrackingSummary;
 use App\Services\ShopifySalesReportService;
 use App\Services\WhatsAppReportService;
+use App\Services\TextBeeReportService;
 use App\Services\Social\MetaAnalyticsService;
 use App\Services\Social\InstagramLoginService;
 use App\Services\Social\TikTokService;
@@ -29,7 +30,7 @@ use Throwable;
 
 class SendDailySocialSummary extends Command
 {
-    protected $signature = 'report:send-daily-social-summary {--preview : Generate a local sample report and CSV without emailing or recording it} {--date= : Report date in YYYY-MM-DD format} {--manual : Send now without requiring scheduled reports to be enabled} {--whatsapp-only : Send only the WhatsApp report} {--user-id= : Admin user ID associated with a manual WhatsApp report test} {--to= : Comma or semicolon separated recipient override for a manual send}';
+    protected $signature = 'report:send-daily-social-summary {--preview : Generate a local sample report and CSV without emailing or recording it} {--date= : Report date in YYYY-MM-DD format} {--manual : Send now without requiring scheduled reports to be enabled} {--whatsapp-only : Send only the WhatsApp report} {--textbee-only : Send only the TextBee report} {--user-id= : Admin user ID associated with a manual messaging report test} {--to= : Comma or semicolon separated recipient override for a manual send}';
     protected $description = 'Email one consolidated daily Facebook, Instagram, and TikTok performance report';
 
     private const COLUMNS = [
@@ -68,25 +69,27 @@ class SendDailySocialSummary extends Command
         $preview = (bool) $this->option('preview');
         $manual = (bool) $this->option('manual');
         $whatsappOnly = (bool) $this->option('whatsapp-only');
-        $sendEmail = ! $preview && ! $whatsappOnly && ($manual || config('social_reports.enabled'));
+        $textBeeOnly = (bool) $this->option('textbee-only');
+        $sendEmail = ! $preview && ! $whatsappOnly && ! $textBeeOnly && ($manual || config('social_reports.enabled'));
         $sendWhatsApp = ! $preview && (bool) config('services.whatsapp.enabled') && (! $manual || $whatsappOnly);
+        $sendTextBee = ! $preview && (bool) config('services.textbee.enabled') && (! $manual || $textBeeOnly);
         $recipientOverride = trim((string) $this->option('to'));
         $recipients = $recipientOverride !== ''
             ? array_values(array_filter(array_map('trim', preg_split('/[,;]+/', $recipientOverride) ?: [])))
             : config('social_reports.recipients', []);
         Log::info('Daily social performance report generation started.', ['report_date' => $reportDate, 'preview' => $preview, 'manual' => $manual]);
 
-        if (! $preview && $sendEmail && ! $manual && $recipients === [] && ! $sendWhatsApp) {
+        if (! $preview && $sendEmail && ! $manual && $recipients === [] && ! $sendWhatsApp && ! $sendTextBee) {
             $this->error('No manager email recipient is configured in MANAGER_REPORT_EMAIL.');
             Log::error('Daily social performance email cannot run without configured recipients.', ['report_date' => $reportDate]);
             return self::FAILURE;
         }
-        if (! $preview && $sendEmail && $recipients === [] && $sendWhatsApp) {
+        if (! $preview && $sendEmail && $recipients === [] && ($sendWhatsApp || $sendTextBee)) {
             $sendEmail = false;
-            Log::warning('Daily email report skipped because no email recipients are configured; continuing with WhatsApp.');
+            Log::warning('Daily email report skipped because no email recipients are configured; continuing with configured messaging channels.');
         }
-        if (! $preview && ! $sendEmail && ! $sendWhatsApp) {
-            $this->warn('Daily report delivery is disabled. Enable email or WhatsApp report delivery in configuration.');
+        if (! $preview && ! $sendEmail && ! $sendWhatsApp && ! $sendTextBee) {
+            $this->warn('Daily report delivery is disabled. Enable email or a messaging channel in configuration.');
             return self::SUCCESS;
         }
         if ($sendWhatsApp && ! $manual && WhatsAppMessage::where('message_type', 'report')->whereDate('created_at', $reportDate)->exists()) {
@@ -97,7 +100,7 @@ class SendDailySocialSummary extends Command
         if (! $preview && $sendEmail && ! $manual) {
             $claim = $this->claimReportDate($reportDate);
             if ($claim === 'sent') {
-                if (! $sendWhatsApp) {
+                if (! $sendWhatsApp && ! $sendTextBee) {
                     $this->info("A report for {$reportDate} has already been sent; skipping duplicate.");
                     return self::SUCCESS;
                 }
@@ -115,9 +118,7 @@ class SendDailySocialSummary extends Command
 
         try {
             $report = $this->buildReport($analytics, $summaryService, $instagram, $tiktok, $reportDate, $timezone, $manual);
-            if ($sendWhatsApp) {
-                $report['app_downloads'] = $appDownloads->getDailyAppDownloads($reportDate);
-            }
+            $report['app_downloads'] = $appDownloads->getDailyAppDownloads($reportDate);
             $report['ga4_traffic'] = $this->buildGa4Traffic($googleAnalytics, $reportDate, $timezone);
             $touristPointPropertyId = $report['ga4_traffic']['businesses']['Tourist Point']['property_id'] ?? null;
             $report['specific_url_traffic'] = $this->buildSpecificUrlTraffic($googleAnalytics, $reportDate, $timezone, $touristPointPropertyId);
@@ -175,8 +176,26 @@ class SendDailySocialSummary extends Command
             if ($whatsappOnly) {
                 return self::SUCCESS;
             }
+            $textBeeFailed = false;
+            if ($sendTextBee) {
+                try {
+                    app(TextBeeReportService::class)->send($report);
+                    $this->info('TextBee accepted the report request for '.count(config('services.textbee.recipients', [])).' recipient(s).');
+                } catch (Throwable $exception) {
+                    $textBeeFailed = true;
+                    Log::error('Daily TextBee report delivery failed.', [
+                        'report_date' => $reportDate,
+                        'message' => $exception->getMessage(),
+                        'exception' => $exception,
+                    ]);
+                    if ($textBeeOnly) {
+                        $this->error('TextBee report could not be sent: '.$exception->getMessage());
+                        return self::FAILURE;
+                    }
+                }
+            }
             if (! $sendEmail) {
-                return $whatsAppFailed ? self::FAILURE : self::SUCCESS;
+                return ($whatsAppFailed || $textBeeFailed) ? self::FAILURE : self::SUCCESS;
             }
 
             Log::info('Submitting daily social performance report to mail transport.', [
@@ -189,7 +208,7 @@ class SendDailySocialSummary extends Command
             if (! $manual) DailySocialReport::whereDate('report_date', $reportDate)->update(['status' => 'sent', 'sent_at' => now(), 'failure_message' => null]);
             Log::info('Daily social performance report accepted by the configured mail transport.', ['report_date' => $reportDate, 'manual' => $manual, 'recipients' => $recipients, 'account_rows' => count($report['rows']), 'mailer' => config('mail.default')]);
             $this->info("Consolidated report for {$reportDate} accepted by the configured mail transport for ".count($recipients).' recipient(s).');
-            return self::SUCCESS;
+            return $textBeeFailed ? self::FAILURE : self::SUCCESS;
         } catch (Throwable $exception) {
             if (! $preview && ! $manual) {
                 DailySocialReport::whereDate('report_date', $reportDate)->update(['status' => 'failed', 'failure_message' => mb_substr($exception->getMessage(), 0, 4000)]);

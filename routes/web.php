@@ -108,6 +108,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/analytics-overview/whatsapp-test/{message}', [AnalyticsController::class, 'whatsappTestStatus'])->name('analytics.whatsapp-test-status');
     Route::post('/analytics-overview/send-whatsapp-template-test', [AnalyticsController::class, 'sendWhatsAppTemplateTest'])->name('analytics.send-whatsapp-template-test');
     Route::post('/analytics-overview/send-whatsapp-report-test', [AnalyticsController::class, 'sendWhatsAppReportTest'])->name('analytics.send-whatsapp-report-test');
+    Route::post('/analytics-overview/send-textbee-report-test', [AnalyticsController::class, 'sendTextBeeReportTest'])->name('analytics.send-textbee-report-test');
     Route::view('/media-library', 'media.index')->name('media.index');
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::get('/project-settings', [ProjectSettingsController::class, 'index'])->name('project-settings.index');
